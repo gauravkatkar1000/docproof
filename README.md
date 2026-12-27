@@ -93,6 +93,9 @@ Two Vercel projects from this repository, and a separate Neon branch for product
 3. **Web project:** root directory `web`. Set `API_URL` to the API project's address before
    building, then redeploy if it changes.
 
+`vercel.json` runs the API in Singapore (`sin1`), next to the database. A question makes
+several database trips, so keep the two in the same region.
+
 Visitors can read every document and ask questions, so upload only public or made-up files.
 Questions use the same free quotas as evals.
 
