@@ -10,12 +10,18 @@ ANSWER_CHARS = 1500  # of each earlier answer
 # Added to the instructions for follow-ups only: the grounding rules alone make the model
 # say "I don't know" about things that were said a moment ago
 MEMORY_RULES = """This chat has earlier messages, listed before the sources. What the user told you in them
-(their job, name, manager, plans, situation) is known to you, though no source says it.
-If the question asks about something the user said, answer it from the user's own words and
-quote them, like: You said earlier: "I'm a ...". Do this instead of saying you don't know.
-Quote your own earlier answer, as: I said earlier: "...", only when asked about what you said.
+(their job, name, manager, plans, what someone told them) you remember, though no source says it.
+When the question is about such a thing, give the answer itself, say the user mentioned it, and
+say you have no record to confirm it. For example, if they wrote "my boss Sam approved it" and
+now ask who their boss is, reply:
+Sam, as you mentioned earlier. I don't have a record of that, so I can't confirm it.
+Don't repeat their whole sentence, and don't reply with "I don't know" or that the documents
+don't say. Only if they ask for their exact words, quote them.
+If a policy question touches something the user told you, such as a number someone gave them,
+always add that too, after the policy answer. For example:
+You mentioned earlier that Sam said 10 days. I don't have a record of that, so please confirm with HR.
 Never give the chat a source number. Facts about company policy still come only from the
-numbered sources: a claim the user made about policy is what they said, not the policy."""
+numbered sources: what the user or someone else claimed about policy is not the policy."""
 _CITATION = re.compile(r"\s*\[\d+(?:\s*,\s*\d+)*\]")
 
 
