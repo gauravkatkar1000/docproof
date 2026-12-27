@@ -98,14 +98,20 @@ def test_new_projects_share_a_daily_allowance():
     assert visitor.post("/collections", json={"name": "x"}, headers=admin).status_code == 201
 
 
+def test_only_the_admin_runs_evals_or_saves_instructions():
+    for response in (
+        visitor.post("/collections/2/evals", json={"system_prompt": "x"}, headers=mine),
+        visitor.post("/evals/5/next", headers=mine),
+        visitor.patch("/collections/2", json={"system_prompt": "x", "eval_run_id": 1}, headers=mine),
+    ):
+        assert response.status_code == 401
+
+
 def test_the_demo_can_be_read_but_not_changed():
     assert visitor.get("/collections/1/eval-cases").status_code == 200
     for response in (
         upload(1, "new.md", mine),
         cases(1, [CASE], mine),
-        visitor.post("/collections/1/evals", json={"system_prompt": "x"}, headers=mine),
-        visitor.post("/evals/5/next", headers=mine),
-        visitor.patch("/collections/1", json={"system_prompt": "x", "eval_run_id": 1}, headers=mine),
     ):
         assert response.status_code == 403
 

@@ -415,7 +415,7 @@ export default function Assistant() {
         fallback={savedPrompt}
         collection={project?.name}
         projectId={project?.id}
-        canSave={project !== null && canEdit(project)}
+        canSave={project !== null && admin}
         onChange={setEdit}
         onSave={savePrompt}
         error={saveError}

@@ -60,7 +60,7 @@ export default function PromptDrawer({ open, value, fallback, collection, canSav
         />
         {projectId && !canSave && value !== fallback && (
           <p className="text-sm text-muted">
-            This change reaches your own questions only. To test and save instructions, make your own copy of the demo.
+            This change reaches your own questions only. Saving instructions needs evals, which the admin runs.
           </p>
         )}
         {projectId && canSave && value !== fallback && (

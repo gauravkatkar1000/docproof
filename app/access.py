@@ -46,12 +46,9 @@ class Caller:
         if not owner or not any(secrets.compare_digest(hash_key(k), owner) for k in self.keys):
             raise HTTPException(403, "Only the browser that created this project can change it.")
 
-    def spend(self, kind: str, per_day: int, message: str, record: bool = True) -> None:
-        """One shared daily allowance for all visitors; the admin isn't counted.
-
-        record=False only checks, for work that should count once it has succeeded.
-        """
-        if not self.admin and self.limiter.attempt(kind, self.client, Caps(total_per_day=per_day), lambda: record):
+    def spend(self, kind: str, per_day: int, message: str) -> None:
+        """One shared daily allowance for all visitors. The admin has none."""
+        if not self.admin and self.limiter.attempt(kind, self.client, Caps(total_per_day=per_day)):
             raise HTTPException(403, message)
 
 

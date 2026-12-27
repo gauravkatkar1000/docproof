@@ -12,8 +12,9 @@ Visitors get a few questions a day, because it runs on free model quotas.
 ## What works today
 
 - Separate projects (collections in the API), each with its own documents and instructions
-- No sign-up: anyone can create a project. Only that browser can change it, and only the admin
-  can delete. The HR demo is view only, with **Make my own copy** to try changes on it
+- No sign-up: anyone can create a project, and only that browser can change its files and test
+  cases. Only the admin deletes, runs evals and saves instructions. The HR demo is view only,
+  with **Make my own copy**
 - Each browser sees its own question history; the admin sees everyone's
 - Open any uploaded file beside the chat; DOCX is shown as a preview
 - Click a citation such as [1] to open the document at that section, highlighted (DOCX and
@@ -194,11 +195,11 @@ a project returns that key once.
 | `GET /collections` | List collections |
 | `POST /collections` | Create one; returns its `key` |
 | `POST /collections/{id}/copy` | Copy a demo project, without embedding it again |
-| `PATCH /collections/{id}` | Save instructions, needs `eval_run_id` (**owner**) |
+| `PATCH /collections/{id}` | Save instructions, needs `eval_run_id` (**admin**) |
 | `DELETE /collections/{id}` | Delete (**admin**) |
-| `POST /collections/{id}/evals` | Start a run: `system_prompt`, optional `mode`, `rerank`, `limit`, `model` (**owner**) |
+| `POST /collections/{id}/evals` | Start a run: `system_prompt`, optional `mode`, `rerank`, `limit`, `model` (**admin**) |
 | `GET /collections/{id}/evals`, `GET /evals/{id}` | Past runs, and one run |
-| `POST /evals/{id}/next` | Run the next test case (**owner**) |
+| `POST /evals/{id}/next` | Run the next test case (**admin**) |
 | `GET /collections/{id}/eval-cases` | Test cases |
 | `PUT /collections/{id}/eval-cases` | Edit them; only the admin can remove one (**owner**) |
 | `DELETE /collections/{id}/eval-cases` | Reset to the file (**admin**) |
@@ -208,8 +209,7 @@ a project returns that key once.
 | `GET /documents/{id}/file` | View the uploaded file (`?download=1` to save it, `?section=` to highlight one) |
 | `DELETE /documents/{id}` | Remove a document (**admin**) |
 
-Visitors share a daily allowance, set in `app/config.py`: 10 new projects, 10 uploads and
-30 eval cases.
+Visitors share a daily allowance, set in `app/config.py`: 10 new projects and 10 uploads.
 
 Send the same `session_id` (a UUID) to ask follow-ups; a fifth question returns 409.
 Search uses the earlier questions too, and the evals don't cover follow-ups yet.

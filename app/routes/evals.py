@@ -23,7 +23,7 @@ from app.rerank import Reranker, get_reranker
 from app.routes.collections import PromptUpdate
 
 logger = logging.getLogger(__name__)
-router = APIRouter()  # anyone can look; changing and running needs the project's key
+router = APIRouter()  # anyone can look; editing cases needs the project's key; running is admin only
 Who = Annotated[Caller, Depends(get_caller)]
 Knowledge = Annotated[KnowledgeStore, Depends(get_knowledge)]
 Evals = Annotated[EvalStore, Depends(get_eval_store)]
@@ -218,7 +218,8 @@ def get_run(run_id: int, knowledge: Knowledge, evals: Evals) -> EvalRun:
     return view(run, knowledge, evals)
 
 
-@router.post("/collections/{collection_id}/evals", status_code=201)
+# Running evals spends the free quota and can change what gets saved, so it is the admin's
+@router.post("/collections/{collection_id}/evals", status_code=201, dependencies=[Depends(require_admin)])
 def start_eval(
     collection_id: int,
     start: EvalStart,
@@ -226,9 +227,7 @@ def start_eval(
     evals: Evals,
     settings: Config,
     reranker: Annotated[Reranker, Depends(get_reranker)],
-    caller: Who,
 ) -> EvalRun:
-    caller.require_owner(collection_id, knowledge)
     if not settings.gemini_api_key:
         raise HTTPException(400, "Evals need a Gemini API key to search documents.")
     name, model = "none", "none"
@@ -257,7 +256,7 @@ def start_eval(
     return view(run, knowledge, evals)
 
 
-@router.post("/evals/{run_id}/next")
+@router.post("/evals/{run_id}/next", dependencies=[Depends(require_admin)])
 def next_question(
     run_id: int,
     knowledge: Knowledge,
@@ -265,18 +264,14 @@ def next_question(
     embedder: Annotated[GeminiEmbedder, Depends(get_embedder)],
     reranker: Annotated[Reranker, Depends(get_reranker)],
     make_provider: Annotated[Callable[[ProviderName, str], Provider], Depends(get_provider_factory)],
-    caller: Who,
 ) -> EvalRun:
     run = evals.get(run_id)
     if not run:
         raise HTTPException(404, "Eval run not found.")
-    caller.require_owner(run["collection_id"], knowledge)
     position = len(run["results"])
     if position < len(run["questions"]):
         if not is_current(run, knowledge):
             raise HTTPException(409, "Documents or test questions changed. Run the evals again.")
-        used_up = "Visitors have used today's eval allowance. The run can be resumed tomorrow."
-        caller.spend("eval_case", caller.settings.visitor_eval_cases_per_day, used_up, record=False)
         made_with = run["setup"]
         case = run["questions"][position]
         evals.touch(run_id)  # also while waiting out a limit, which calls this again
@@ -298,6 +293,5 @@ def next_question(
             logger.warning("%s", error)
             raise HTTPException(502, "The model failed. Try running the evals again.")
         evals.add_result(run_id, position, result)
-        caller.spend("eval_case", caller.settings.visitor_eval_cases_per_day, used_up)
         run = evals.get(run_id)
     return view(run, knowledge, evals)

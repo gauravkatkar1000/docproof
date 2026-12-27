@@ -23,8 +23,8 @@ type Props = {
   project: Collection;
   catalog: Catalog | null;
   onSaved: () => Promise<void>;
-  canEdit: boolean; // without it, runs and test cases are read only
-  canDelete: boolean;
+  canEdit: boolean; // may edit the test cases
+  canDelete: boolean; // admin, who alone can run evals and save instructions
   onCopied: (id: number) => Promise<void>;
 };
 
@@ -158,15 +158,17 @@ export default function Evals({ project, catalog, onSaved, canEdit, canDelete, o
         ))}
       </div>
 
-      {!canEdit && (
+      {!canDelete && (
         <div className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-3 text-sm">
           <p>
-            You can look at this project&apos;s runs and test cases.{" "}
-            {project.demo
-              ? "To change the instructions and run evals, make your own copy."
-              : "Only the browser that created it can run or change them."}
+            Only the admin can run evals.{" "}
+            {canEdit
+              ? "You can add and edit this project's test cases."
+              : project.demo
+                ? "To write your own test cases, make your own copy."
+                : "Its test cases can be changed by the browser that created it."}
           </p>
-          {project.demo && <CopyButton projectId={project.id} onCopied={onCopied} />}
+          {project.demo && !canEdit && <CopyButton projectId={project.id} onCopied={onCopied} />}
         </div>
       )}
 
@@ -174,8 +176,8 @@ export default function Evals({ project, catalog, onSaved, canEdit, canDelete, o
 
       {tab === "Run" && (
         <>
-          {!canEdit && !run && <p className="text-sm text-muted">Open one under Past runs to see its results.</p>}
-          {canEdit && (
+          {!canDelete && !run && <p className="text-sm text-muted">Open one under Past runs to see its results.</p>}
+          {canDelete && (
           <div className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-3 text-sm">
             <div className="flex flex-wrap items-center gap-3">
               <label className="flex items-center gap-2">
@@ -249,7 +251,7 @@ export default function Evals({ project, catalog, onSaved, canEdit, canDelete, o
                 </p>
               )}
               <Report run={run} showAll />
-              {canEdit && canSave && (
+              {canDelete && canSave && (
                 <button type="button" onClick={savePrompt} disabled={saving} className={`${button} self-start`}>
                   {saving ? (
                     <Busy label="Saving..." />
@@ -304,7 +306,7 @@ export default function Evals({ project, catalog, onSaved, canEdit, canDelete, o
                   >
                     View
                   </button>
-                  {canEdit && r.done < r.total && !r.active && (
+                  {canDelete && r.done < r.total && !r.active && (
                     <button
                       type="button"
                       disabled={running}

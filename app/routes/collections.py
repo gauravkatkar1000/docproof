@@ -119,15 +119,13 @@ def copy_collection(collection_id: int, store: Store, caller: Who) -> Created:
     return Created(**created, key=key)
 
 
-@router.patch("/collections/{collection_id}", status_code=204)
+@router.patch("/collections/{collection_id}", status_code=204, dependencies=ADMIN)
 def update_prompt(
     collection_id: int,
     update: PromptSave,
     store: Store,
     evals: Annotated[EvalStore, Depends(get_eval_store)],
-    caller: Who,
 ) -> None:
-    caller.require_owner(collection_id, store)
     run = evals.get(update.eval_run_id)
     if (
         not run
