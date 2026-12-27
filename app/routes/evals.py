@@ -17,7 +17,7 @@ from app.evaluation import (
 from app.knowledge import KnowledgeStore, get_knowledge
 from app.models import find_model
 from app.providers import Provider, available_providers, get_provider_factory
-from app.providers.base import ProviderError, RateLimited
+from app.providers.base import ProviderError, RateLimited, why
 from app.rerank import Reranker, get_reranker
 from app.routes.collections import PromptUpdate
 
@@ -309,7 +309,7 @@ def next_question(
             raise HTTPException(429, f"{limited_service(error)} limit reached. It will continue shortly.")
         except ProviderError as error:
             logger.warning("%s", error)
-            raise HTTPException(502, "The model failed. Try running the evals again.")
+            raise HTTPException(502, why(error))
         evals.add_result(run_id, position, result)
         run = evals.get(run_id)
     return view(run, knowledge, evals)

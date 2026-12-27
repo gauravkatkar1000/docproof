@@ -17,6 +17,7 @@ from app.limits import Caps, Limiter, client_id, get_limiter, visitor_id
 from app.models import MODELS, cost_usd, find_model
 from app.prompts import with_rules, with_sources
 from app.rerank import CANDIDATES, Reranker, get_reranker
+from app.providers.base import why
 from app.providers import (
     Provider,
     ProviderError,
@@ -248,11 +249,11 @@ def ask(
         status, problem = 429, "Rate limit reached. Try again shortly."
     except ProviderTimeout as error:  # before ProviderError, which would also match it
         logger.warning("%s", error)
-        status, problem = 504, "The model took too long to answer."
+        status, problem = 504, why(error)
     except ProviderError as error:
         # Log the detail for yourself; don't send it to the caller
         logger.warning("%s", error)
-        status, problem = 502, "The model request failed."
+        status, problem = 502, why(error)
 
     usage = Usage(
         model=provider.model,

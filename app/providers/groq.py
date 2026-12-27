@@ -1,7 +1,7 @@
 """Groq speaks the OpenAI chat format, so plain HTTP is enough (no extra package)."""
 import httpx2
 
-from app.providers.base import ProviderError, ProviderTimeout, RateLimited, Reply
+from app.providers.base import Overloaded, ProviderError, ProviderTimeout, RateLimited, Reply
 
 
 class GroqProvider:
@@ -26,6 +26,8 @@ class GroqProvider:
 
         if response.status_code == 429:
             raise RateLimited("Groq 429: limit reached")
+        if response.status_code == 503:
+            raise Overloaded("Groq 503: busy")
         if response.status_code == 504:
             raise ProviderTimeout("Groq 504: gateway timeout")
         if response.status_code != 200:

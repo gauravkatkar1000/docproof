@@ -30,6 +30,10 @@ Visitors get a few questions a day, because it runs on free model quotas.
   refused if it passes fewer questions than the saved one, with a warning for smaller problems
 - Each project has a History panel of its questions; each entry keeps its tokens, cost and
   timings under **How this was answered**. Totals are on the Usage page
+- Past eval runs open in a side panel, with green, red and grey bars for passed, failed and not
+  run. Test cases explain what each one expects and how it is judged
+- When the model is busy or slow, the chat and the eval screens say so; eval runs retry by
+  themselves
 - History and eval runs show the time spent on embedding, database search, reranking and the model
 - Search takes the 20 closest chunks, and Cohere Rerank picks the best 10 (optional)
 - Says it doesn't know when the documents don't cover a question
@@ -167,7 +171,8 @@ python -m scripts.run_eval --prompt-file new.txt      # try a prompt before savi
 
 Reports go to `eval-results/`. Read a few answers there to check the grader, and repeat
 close results: model grading varies. A full run of 30 cases makes about 30 embedding, 30
-rerank and 60 model calls, which aren't counted in History. It waits at rate limits.
+rerank and 60 model calls, which aren't counted in History. It waits at rate limits, and tries again when the
+model is busy.
 
 `sample-data/injection-test.md` holds hidden instructions. To test that they are ignored,
 upload it to a separate project named **Injection Test**.

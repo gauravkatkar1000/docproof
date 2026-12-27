@@ -72,9 +72,9 @@ export default function EvalResults({ project }: { project: Collection }) {
       </dl>
 
       <section className="flex flex-col gap-2">
-        <h3 className="font-medium">Full runs, oldest first</h3>
+        <h3 className="font-medium">Full runs, newest first</h3>
         <ol className="flex flex-col gap-1">
-          {runs.map((run) => (
+          {[...runs].reverse().map((run) => (
             <li key={run.id} className="flex items-center gap-3">
               <span className="w-28 shrink-0 text-xs text-muted">{new Date(run.created_at).toLocaleDateString()}</span>
               <span aria-hidden className="h-2 flex-1 overflow-hidden rounded-full bg-line">
@@ -121,7 +121,7 @@ export default function EvalResults({ project }: { project: Collection }) {
       {earlier.length > 0 && (
         <section className="flex flex-col gap-2">
           <h3 className="font-medium">What failed before</h3>
-          {earlier.map((run) => (
+          {[...earlier].reverse().map((run) => (
             <details key={run.id}>
               <summary>
                 Run that passed {run.passed} of {run.total}

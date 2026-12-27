@@ -7,7 +7,7 @@ from google import genai
 from google.genai import errors, types
 
 from app.config import get_settings
-from app.providers.base import ProviderError, ProviderTimeout, RateLimited
+from app.providers.base import Overloaded, ProviderError, ProviderTimeout, RateLimited
 
 MODEL = "gemini-embedding-001"
 DIMENSIONS = 768  # must match vector(768) in db/schema.sql
@@ -32,7 +32,7 @@ class GeminiEmbedder:
                 )
                 vectors += [e.values for e in response.embeddings]
         except errors.APIError as error:
-            kind = {429: RateLimited, 504: ProviderTimeout}.get(error.code, ProviderError)
+            kind = {429: RateLimited, 503: Overloaded, 504: ProviderTimeout}.get(error.code, ProviderError)
             raise kind(f"Embedding {error.code}: {error.message}") from error
         except httpx2.TimeoutException as error:
             raise ProviderTimeout(f"Embedding timed out: {error!r}") from error

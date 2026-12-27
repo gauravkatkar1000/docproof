@@ -428,6 +428,7 @@ export default function Assistant() {
         collection={project?.name}
         projectId={project?.id}
         canSave={project !== null && admin}
+        catalog={catalog}
         onChange={setEdit}
         onSave={savePrompt}
         error={saveError}

@@ -47,15 +47,16 @@ export async function finishRun(
     if (stopped()) return null;
     onProgress(current);
     const response = await apiFetch(`/api/evals/${current.id}/next`, { method: "POST" });
-    if (response.status === 429 && waits < 10) {
+    // A limit, or a model that is briefly busy. The case isn't recorded, so trying again is safe.
+    if ([429, 502, 504].includes(response.status) && waits < 10) {
       waits += 1;
-      onNote(`Waiting: ${await errorFrom(response)}`);
+      onNote(`${await errorFrom(response)} Trying this case again in 30 seconds (${waits} of 10).`);
       await wait(30_000);
       continue;
     }
     if (!response.ok) throw new Error(await errorFrom(response));
     current = await response.json();
-    waits = 0; // only an unbroken run of limits gives up
+    waits = 0; // only an unbroken run of failures gives up
     onNote("");
   }
   onProgress(current);
@@ -102,6 +103,10 @@ export function Progress({ run, note }: { run: Run | null; note?: string }) {
         <span className="ml-3 text-red-500">✕ {done - passed} failed</span>
       </p>
       {note && <p className="animate-pulse text-xs text-amber-600">{note}</p>}
+      <p className="text-xs text-muted">
+        A case usually takes about 5 seconds: a search and two model calls. The free plans allow only so many a minute,
+        so a full run also pauses now and then.
+      </p>
       {done > 0 && (
         // newest first, so the case just checked is in view without scrolling
         <ul aria-label="Completed cases" className="max-h-60 overflow-y-auto text-xs">
@@ -121,64 +126,88 @@ export function Report({ run, showAll }: { run: Run; showAll?: boolean }) {
   const searchOnly = run.setup?.mode === "search";
   const passed = run.results.filter((r) => r.passed).length;
   const searched = run.results.filter((r) => r.retrieval !== null);
-  // Questions the documents can't answer, scored on their own: did it avoid inventing?
+  // Questions the documents can't answer, scored on their own
   const unanswerable = searchOnly ? [] : run.results.filter((r) => r.type === "not-specified");
   const average = averageTimings(run.results.flatMap((r) => (r.timings ? [r.timings] : [])));
-  const listed = showAll ? run.results : run.results.filter((r) => !r.passed);
+  // failures first: they are what needs reading
+  const listed = (showAll ? run.results : run.results.filter((r) => !r.passed)).toSorted(
+    (a, b) => Number(a.passed) - Number(b.passed),
+  );
+  const figures: [string, string | number][] = [
+    ...(searchOnly
+      ? []
+      : ([
+          ["Answer points", `${sum(run.results.map((r) => r.score))} / ${run.total * 2}`],
+          ["Invented facts", run.results.filter((r) => r.invented).length],
+          ["Citation problems", run.results.filter((r) => !r.citations_ok).length],
+        ] as [string, number | string][])),
+    ["Search points", `${sum(searched.map((r) => r.retrieval ?? 0))} / ${searched.length * 2}`],
+  ];
 
   return (
     <>
-      <p className="font-medium">
+      <p className="text-lg font-semibold">
         Passed {passed} of {run.total}
-        {run.saved_prompt && ` (saved prompt: ${run.saved_prompt.passed} of ${run.saved_prompt.total})`}
+        {run.saved_prompt && (
+          <span className="text-sm font-normal text-muted">
+            {" "}
+            (saved prompt: {run.saved_prompt.passed} of {run.saved_prompt.total})
+          </span>
+        )}
       </p>
-      {!searchOnly && (
-        <p className="text-muted">
-          Answers: {sum(run.results.map((r) => r.score))} of {run.total * 2} points · invented facts:{" "}
-          {run.results.filter((r) => r.invented).length} · citation problems:{" "}
-          {run.results.filter((r) => !r.citations_ok).length}
-        </p>
-      )}
-      <p className="text-muted">
-        Retrieval: {sum(searched.map((r) => r.retrieval ?? 0))} of {searched.length * 2} points
-      </p>
-      {average && <p className="text-muted">Average time per case: {describeTimings(average)}</p>}
-      {unanswerable.length > 0 && (
-        <p className="text-muted">
-          Didn&apos;t invent an answer: {unanswerable.filter((r) => r.passed).length} of {unanswerable.length}
-        </p>
-      )}
       {run.message && (
         <p role="alert" className={run.verdict === "block" ? "text-red-500" : "text-amber-600"}>
           {run.message}
         </p>
       )}
+      <dl className={`grid grid-cols-2 gap-2 ${showAll ? "sm:grid-cols-4" : ""}`}>
+        {figures.map(([label, value]) => (
+          <div key={label} className="rounded-xl border border-line bg-surface p-2">
+            <dt className="text-xs text-muted">{label}</dt>
+            <dd className="font-semibold">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      {unanswerable.length > 0 && (
+        <p className="text-muted">
+          Questions the documents can&apos;t answer: {unanswerable.filter((r) => r.passed).length} of {unanswerable.length}{" "}
+          passed
+        </p>
+      )}
+      {average && <p className="text-xs text-muted">Average time per case: {describeTimings(average)}</p>}
       {run.history.length > 0 && (
         <p className="text-xs text-muted">
           Earlier runs: {run.history.map((h) => `${h.passed}/${h.total}`).join(", ")} (newest first)
         </p>
       )}
-      <ul className={`overflow-y-auto text-xs ${showAll ? "" : "max-h-40"}`}>
-        {listed.map((r) => (
-          <li key={r.id || r.question} className="mb-2">
-            <span className={r.passed ? "text-green-600" : "text-red-500"}>
-              {r.passed ? "✓" : "✕"} {r.type ? `[${r.type}] ` : ""}
-              {r.question}
-            </span>
-            <span className="block text-muted">
-              {[r.invented && "Invented a fact.", !r.citations_ok && "Citation problem.", r.reason]
-                .filter(Boolean)
-                .join(" ")}
-            </span>
-            {showAll && r.timings && <span className="block text-muted">{describeTimings(r.timings)}</span>}
-            {showAll && r.answer && (
-              <details>
-                <summary className="cursor-pointer text-muted">Answer</summary>
-                <p className="whitespace-pre-wrap break-words">{r.answer}</p>
-              </details>
-            )}
-          </li>
-        ))}
+      <ul className={`flex flex-col gap-2 overflow-y-auto ${showAll ? "" : "max-h-60"}`}>
+        {listed.map((r) => {
+          const problems = [r.invented && "Invented a fact.", !r.citations_ok && "Citation problem.", r.reason]
+            .filter(Boolean)
+            .join(" ");
+          return (
+            <li key={r.id || r.question} className="rounded-xl border border-line bg-surface p-3">
+              <p className="text-xs">
+                <span className={r.passed ? "text-green-600" : "font-semibold text-red-500"}>
+                  {r.passed ? "✓ Passed" : "✕ Failed"}
+                </span>
+                <span className="text-muted">
+                  {r.id ? ` · ${r.id}` : ""}
+                  {r.type ? ` · ${r.type}` : ""}
+                </span>
+              </p>
+              <p className="break-words">{r.question}</p>
+              {problems && <p className="mt-1 text-xs text-muted">Why: {problems}</p>}
+              {showAll && (r.answer || r.timings) && (
+                <details className="mt-1 text-xs">
+                  <summary className="cursor-pointer text-muted">Answer and timing</summary>
+                  {r.answer && <p className="mt-1 whitespace-pre-wrap break-words text-sm">{r.answer}</p>}
+                  {r.timings && <p className="mt-1 text-muted">{describeTimings(r.timings)}</p>}
+                </details>
+              )}
+            </li>
+          );
+        })}
       </ul>
     </>
   );

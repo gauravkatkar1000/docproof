@@ -6,7 +6,7 @@ import httpx2
 import pytest
 from google.genai import errors
 
-from app.providers.base import ProviderError, ProviderTimeout, RateLimited, Reply
+from app.providers.base import Overloaded, ProviderError, ProviderTimeout, RateLimited, Reply, why
 from app.providers.gemini import GeminiProvider
 from app.providers.groq import GroqProvider
 
@@ -40,7 +40,7 @@ def test_groq_reply():
     assert groq(200, body).generate("q") == Reply("Hi", 10, 7)
 
 
-@pytest.mark.parametrize("code, expected", [(429, RateLimited), (500, ProviderError), (504, ProviderTimeout)])
+@pytest.mark.parametrize("code, expected", [(429, RateLimited), (500, ProviderError), (503, Overloaded), (504, ProviderTimeout)])
 def test_errors_are_translated(code, expected):
     error = errors.APIError(code, {"error": {"message": "boom"}})
     for provider in (gemini(error=error), groq(code, {"error": "boom"})):
@@ -96,3 +96,9 @@ def test_network_failures_are_translated():
         with pytest.raises(ProviderError) as raised:
             provider.generate("q")
         assert type(raised.value) is ProviderError
+
+
+def test_the_caller_is_told_why_without_the_providers_own_words():
+    assert "high demand" in why(Overloaded("Gemini 503: secret detail"))
+    assert "30 seconds" in why(ProviderTimeout("x"))
+    assert why(ProviderError("secret detail")) == "The model request failed."

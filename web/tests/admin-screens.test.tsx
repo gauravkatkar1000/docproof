@@ -6,7 +6,7 @@ import History, { when } from "../app/history";
 import Projects from "../app/projects";
 import PromptDrawer from "../app/prompt-drawer";
 import SignIn from "../app/sign-in";
-import { fakeApi, project } from "./api";
+import { catalog, fakeApi, project } from "./api";
 
 const run = (answered: boolean[], extra = {}) => ({
   id: 9,
@@ -47,7 +47,7 @@ describe("saving a prompt", () => {
 
   it("runs every question, then allows saving a good prompt", async () => {
     const { api, save } = await runEvals(run([true, true], { verdict: "ok", saved_prompt: { passed: 2, total: 2 } }));
-    expect(await screen.findByText("Passed 2 of 2 (saved prompt: 2 of 2)")).toBeInTheDocument();
+    expect((await screen.findByText(/Passed 2 of 2/)).textContent).toBe("Passed 2 of 2 (saved prompt: 2 of 2)");
     expect(api.calls[0].body).toEqual({ system_prompt: "new" });
     await userEvent.click(screen.getByRole("button", { name: "Save prompt" }));
     expect(save).toHaveBeenCalledWith(9);
@@ -59,7 +59,7 @@ describe("saving a prompt", () => {
     }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Only 1 of 2 passed.");
     expect(screen.getByText(/Earlier runs: 2\/2/)).toBeInTheDocument();
-    expect(screen.getByText("✕ q1")).toBeInTheDocument();
+    expect(screen.getByText("✕ Failed")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Save anyway" })).toBeInTheDocument();
   });
 
@@ -86,7 +86,7 @@ describe("saving a prompt", () => {
     render(<EvalSave projectId={1} prompt="new" onSave={() => {}} />);
     fireEvent.click(screen.getByRole("button", { name: "Test and save" }));
     fireEvent.click(screen.getByRole("button", { name: "Run evals" }));
-    expect(await screen.findByText("Waiting: Cohere rerank limit reached.")).toBeInTheDocument();
+    expect(await screen.findByText("Cohere rerank limit reached. Trying this case again in 30 seconds (1 of 10).")).toBeInTheDocument();
     await act(() => vi.advanceTimersByTimeAsync(30_000));
     expect(await screen.findByText("Passed 2 of 2")).toBeInTheDocument();
   });
@@ -203,8 +203,9 @@ describe("refusal score", () => {
     const final = run([true, false], { verdict: "warn", message: "m" });
     final.results = final.results.map((r) => ({ ...r, type: "not-specified" }));
     await runEvals(final);
-    expect(await screen.findByText("Didn't invent an answer: 1 of 2")).toBeInTheDocument();
-    expect(screen.getByText("✕ [not-specified] q1")).toBeInTheDocument();
+    expect(await screen.findByText(/Questions the documents can't answer: 1 of 2/)).toBeInTheDocument();
+    expect(screen.getByText("✕ Failed")).toBeInTheDocument();
+    expect(screen.getByText("q1")).toBeInTheDocument();
   });
 });
 
@@ -213,9 +214,12 @@ describe("eval details", () => {
     const final = run([true, false], { verdict: "block", message: "m" });
     final.results[1] = { ...final.results[1], invented: true, citations_ok: false, retrieval: 1 };
     await runEvals(final);
-    expect(await screen.findByText(/Answers: 2 of 4 points · invented facts: 1 · citation problems: 1/)).toBeInTheDocument();
-    expect(screen.getByText("Retrieval: 3 of 4 points")).toBeInTheDocument();
-    expect(screen.getByText("Invented a fact. Citation problem. wrong")).toBeInTheDocument();
+    const figure = async (label: string) => (await screen.findByText(label)).nextSibling!.textContent;
+    expect(await figure("Answer points")).toBe("2 / 4");
+    expect(await figure("Invented facts")).toBe("1");
+    expect(await figure("Citation problems")).toBe("1");
+    expect(await figure("Search points")).toBe("3 / 4");
+    expect(screen.getByText("Why: Invented a fact. Citation problem. wrong")).toBeInTheDocument();
   });
 });
 
@@ -254,5 +258,17 @@ describe("admin access", () => {
     expect(url.searchParams.get("body")).toContain("Hi Gaurav,\n");
     rerender(<Projects projects={[]} canEdit onCreated={async () => {}} />);
     expect(screen.queryByRole("link", { name: "Request admin access" })).toBeNull();
+  });
+});
+
+describe("testing instructions on another model", () => {
+  it("sends the chosen model with the run", async () => {
+    const api = fakeApi({ "POST /api/collections/1/evals": { status: 400, body: { detail: "stop here" } } });
+    render(<EvalSave projectId={1} prompt="new" catalog={catalog} onSave={() => {}} />);
+    fireEvent.click(screen.getByRole("button", { name: "Test and save" }));
+    fireEvent.change(screen.getByLabelText("Model"), { target: { value: "groq|oss" } });
+    fireEvent.click(screen.getByRole("button", { name: "Run evals" }));
+    expect(await screen.findByText("stop here")).toBeInTheDocument();
+    expect(api.calls[0].body).toEqual({ system_prompt: "new", provider: "groq", model: "oss" });
   });
 });

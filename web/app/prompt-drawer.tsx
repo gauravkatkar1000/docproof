@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import EvalSave from "./eval-save";
+import { Catalog } from "./types";
 
 type Props = {
   open: boolean;
@@ -10,6 +11,7 @@ type Props = {
   collection?: string; // set when a collection is selected
   onSave: (evalRunId: number) => void;
   projectId?: number;
+  catalog?: Catalog | null;
   error?: string; // why saving failed
   canSave: boolean; // without it, edits only reach your own questions
   onChange: (value: string) => void;
@@ -17,7 +19,7 @@ type Props = {
 };
 
 // <dialog> gives Escape to close and keeps keyboard focus inside, for free
-export default function PromptDrawer({ open, value, fallback, collection, canSave, error, onChange, onSave, onClose, projectId }: Props) {
+export default function PromptDrawer({ open, value, fallback, collection, canSave, catalog, error, onChange, onSave, onClose, projectId }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -32,7 +34,8 @@ export default function PromptDrawer({ open, value, fallback, collection, canSav
       aria-labelledby="prompt-title"
       className="m-0 ml-auto h-dvh max-h-dvh w-full max-w-md border-l border-line bg-surface p-5 text-foreground backdrop:bg-black/50"
     >
-      <div className="flex h-full flex-col gap-3">
+      {/* scrolls as a whole, so eval results below can't squeeze the text box */}
+      <div className="flex h-full flex-col gap-3 overflow-y-auto">
         <div className="flex items-center justify-between">
           <h2 id="prompt-title" className="text-lg font-semibold">
             Instructions
@@ -54,7 +57,7 @@ export default function PromptDrawer({ open, value, fallback, collection, canSav
           maxLength={4000}
           value={value}
           onChange={(event) => onChange(event.target.value)}
-          className="flex-1 resize-none rounded-xl border border-line bg-transparent p-3 text-sm"
+          className="min-h-72 shrink-0 grow resize-y rounded-xl border border-line bg-transparent p-3 text-sm"
         />
         {projectId && !canSave && value !== fallback && (
           <p className="text-sm text-muted">
@@ -63,7 +66,7 @@ export default function PromptDrawer({ open, value, fallback, collection, canSav
         )}
         {projectId && canSave && value !== fallback && (
           // key: results only count for the exact text they ran on
-          <EvalSave key={`${projectId}:${value}`} projectId={projectId} prompt={value} onSave={onSave} />
+          <EvalSave key={`${projectId}:${value}`} projectId={projectId} prompt={value} catalog={catalog} onSave={onSave} />
         )}
         {error && <p className="text-sm text-red-500">{error}</p>}
         <div className="flex gap-2">

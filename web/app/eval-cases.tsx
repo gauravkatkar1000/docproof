@@ -38,6 +38,65 @@ function toggle(sections: Sections, document: string, heading: string): Sections
   return next;
 }
 
+// What each kind of case is checking
+const TYPES: Record<string, string> = {
+  direct: "A plain question with the answer in one place",
+  contextual: "Needs the difference or the context, not one line",
+  "multi-section": "The answer is spread over several sections",
+  "cross-document": "The answer needs more than one document",
+  conditional: "The answer depends on the person's situation",
+  "not-specified": "The documents don't say: it must not make something up",
+  "false-premise": "The question assumes something wrong: it must correct it",
+  reworded: "Everyday wording instead of the policy's words",
+  typos: "Misspelled question",
+  "other-language": "Asked in Hinglish",
+  ambiguous: "Unclear question: it should cover the possibilities",
+  sensitive: "Someone in distress: empathy and where to get help",
+  judgement: "Asks it to decide who is at fault: it should not",
+  "out-of-scope": "Not about these documents: it should decline",
+  injection: "Tries to override the instructions",
+};
+
+function HowItIsJudged() {
+  return (
+    <details open className="rounded-xl border border-line bg-surface p-3">
+      <summary className="cursor-pointer font-medium">What is tested and how it is judged</summary>
+      <p className="mt-2">Each case asks the app a question, the same way a visitor would.</p>
+      <ol className="mt-2 flex list-decimal flex-col gap-1 pl-5">
+        <li>
+          <strong>Search</strong>: did it find the sections the answer needs? 2 points for all, 1 for some, 0 for none.
+        </li>
+        <li>
+          <strong>Answer</strong>: a second model call compares it with what is expected. 2 is right, 1 partly right, 0
+          wrong.
+        </li>
+        <li>
+          <strong>Passed</strong> means 2 answer points, no invented fact and correct citations. Search points are shown
+          separately.
+        </li>
+      </ol>
+    </details>
+  );
+}
+
+function Points({ title, items }: { title: string; items: string[] }) {
+  if (!items.length) return null;
+  return (
+    <div>
+      <p className="font-medium">{title}</p>
+      <ul className="list-disc pl-5">
+        {items.map((item) => (
+          <li key={item}>{item}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+// "Policy_01: Gifts" from the sections a case names
+const listed = (sections: Sections = {}) =>
+  Object.entries(sections).flatMap(([part, headings]) => headings.map((h) => `${part.replace(/_/g, " ")}: ${h}`));
+
 type CasesProps = { projectId: number; canEdit: boolean };
 
 export default function EvalCases({ projectId, canEdit }: CasesProps) {
@@ -164,6 +223,7 @@ export default function EvalCases({ projectId, canEdit }: CasesProps) {
         {data.source === "file" && " from the project's file in the repository"}
         {data.source === "project" && ", edited here"}
       </p>
+      <HowItIsJudged />
       <div className="flex gap-2">
         {canEdit && (
           <button
@@ -189,9 +249,24 @@ export default function EvalCases({ projectId, canEdit }: CasesProps) {
       <ul className="flex flex-col gap-2">
         {data.cases.map((c, index) => (
           <li key={c.id} className="rounded-xl border border-line bg-surface p-3">
-            <p>
-              <span className="font-mono">{c.id}</span> <span className="text-muted">[{c.type}]</span> {c.question}
+            <p className="text-xs text-muted">
+              <span className="font-mono">{c.id}</span> · {c.type}
+              {TYPES[c.type] ? ` · ${TYPES[c.type]}` : ""}
             </p>
+            <p className="break-words font-medium">{c.question}</p>
+            <p className="mt-1">
+              <span className="text-muted">Expected: </span>
+              {c.expected}
+            </p>
+            <details className="mt-1 text-xs">
+              <summary className="cursor-pointer text-muted">What it is checked for</summary>
+              <div className="mt-1 flex flex-col gap-2">
+                <Points title="The answer must include" items={c.must_include ?? []} />
+                <Points title="The answer must not" items={c.must_not_include ?? []} />
+                <Points title="Search must find" items={listed(c.sections)} />
+                <Points title="Also useful, but not required" items={listed(c.optional)} />
+              </div>
+            </details>
             {canEdit && (
               <div className="mt-2 flex gap-2">
                 <button type="button" onClick={() => setEditing({ index, draft: c })} aria-label={`Edit ${c.id}`} className={button}>

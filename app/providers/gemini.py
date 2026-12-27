@@ -2,7 +2,7 @@ import httpx2
 from google import genai
 from google.genai import errors, types
 
-from app.providers.base import ProviderError, ProviderTimeout, RateLimited, Reply
+from app.providers.base import Overloaded, ProviderError, ProviderTimeout, RateLimited, Reply
 
 
 class GeminiProvider:
@@ -22,7 +22,7 @@ class GeminiProvider:
             )
         except errors.APIError as error:
             # Gemini can report its own deadline as a 504 reply
-            kind = {429: RateLimited, 504: ProviderTimeout}.get(error.code, ProviderError)
+            kind = {429: RateLimited, 503: Overloaded, 504: ProviderTimeout}.get(error.code, ProviderError)
             raise kind(f"Gemini {error.code}: {error.message}") from error
         except httpx2.TimeoutException as error:  # our 30s limit ran out
             raise ProviderTimeout(f"Gemini timed out: {error!r}") from error

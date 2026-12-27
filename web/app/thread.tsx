@@ -7,6 +7,7 @@ import Sources from "./sources";
 import { openSource } from "./open-source";
 import { displayName } from "./names";
 import { Collection, Turn, usd } from "./types";
+import Thinking from "./thinking";
 
 // Shown on the empty screen of the HR demo and its copies: a gift, Hinglish, a broad one and a trap
 const HR_SAMPLES = [
@@ -94,7 +95,7 @@ export default function Thread({ turns, project, onPick, onOpen }: Props) {
               </button>
             </div>
           ) : (
-            <p className="animate-pulse text-sm text-muted">Thinking...</p>
+            <Thinking />
           )}
 
           {turn.meta && (

@@ -1,6 +1,7 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import { finishRun, Run } from "../app/eval-run";
 import EvalCases from "../app/eval-cases";
 import Evals from "../app/evals";
 import { catalog, fakeApi, project } from "./api";
@@ -80,11 +81,15 @@ describe("past runs", () => {
     });
     show();
     await userEvent.click(screen.getByRole("tab", { name: "Past runs" }));
-    expect(await screen.findAllByText(/points · gemini\/flash · rerank off · trial run/)).toHaveLength(2);
-    expect(screen.getByText(/stopped at 1/)).toBeInTheDocument();
+    expect(await screen.findAllByText(/points · flash · rerank off · trial run/)).toHaveLength(2);
+    expect(screen.getByText(/Stopped: 1 of 2 done/)).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "1 passed, 0 failed, 1 not run" })).toBeInTheDocument();
     await userEvent.click(screen.getAllByRole("button", { name: "View" })[0]);
     expect(await screen.findByText("Passed 1 of 1")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("tab", { name: "Past runs" }));
+    // beside the list, not instead of it
+    expect(screen.getByRole("dialog", { name: "Run details" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Past runs" })).toHaveAttribute("aria-selected", "true");
+    await userEvent.click(screen.getByRole("button", { name: "Close run details" }));
     await userEvent.click(screen.getByRole("button", { name: "Resume" }));
     expect(await screen.findByText("Passed 1 of 1")).toBeInTheDocument();
   });
@@ -200,5 +205,30 @@ describe("results for visitors", () => {
     expect(screen.getByText("Run that passed 0 of 2")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Run evals/ })).toBeNull();
     expect(screen.queryByRole("tab", { name: "Run" })).toBeNull();
+  });
+});
+
+describe("evals explained", () => {
+  it("says how cases are judged and what each one expects", async () => {
+    fakeApi({ "GET /api/collections/1/eval-cases": { body: { source: "file", headings: [], cases: [
+      { id: "E01", type: "not-specified", question: "Pets?", expected: "Not covered.", sections: {}, optional: {},
+        must_include: ["says it is not covered"], must_not_include: [] },
+    ] } } });
+    render(<EvalCases projectId={1} canEdit={false} />);
+    expect(await screen.findByText("What is tested and how it is judged")).toBeInTheDocument();
+    expect(screen.getByText("Not covered.")).toBeInTheDocument();
+    expect(screen.getByText("says it is not covered")).toBeInTheDocument();
+    expect(screen.getByText(/must not make something up/)).toBeInTheDocument();
+  });
+
+  it("tries again when the model is briefly busy", async () => {
+    vi.useFakeTimers();
+    const run = { id: 9, total: 1, results: [] as object[] };
+    const api = fakeApi({ "POST /api/evals/9/next": [{ status: 502, body: { detail: "The model failed." } }, { body: { ...run, results: [{}] } }] });
+    const done = finishRun(run as unknown as Run, () => {}, () => {}, () => false);
+    await vi.advanceTimersByTimeAsync(31_000);
+    expect((await done)!.results).toHaveLength(1);
+    expect(api.keys()).toHaveLength(2);
+    vi.useRealTimers();
   });
 });

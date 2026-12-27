@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { apiFetch } from "./admin";
 import EvalCases from "./eval-cases";
+import { when } from "./history";
+import RunDrawer from "./run-drawer";
 import EvalResults from "./eval-results";
 import { Busy, finishRun, Progress, Report, Run } from "./eval-run";
 import { Catalog, Collection, errorFrom } from "./types";
@@ -26,6 +28,9 @@ type Props = {
   admin: boolean; // only the admin runs evals, edits test cases and saves instructions
 };
 
+/** "gemini/gemini-3.5-flash-lite" is too long to read: keep the model's own name */
+const modelName = (full: string) => full.split("/").pop();
+
 const TABS = ["Results", "Run", "Past runs", "Test cases"] as const;
 const button = "rounded-lg border border-line px-3 py-1.5 text-sm disabled:opacity-40";
 const field = "rounded-lg border border-line bg-surface px-2 py-1.5 text-sm";
@@ -35,6 +40,8 @@ export default function Evals({ project, catalog, onSaved, admin }: Props) {
   const [runs, setRuns] = useState<Summary[] | null>(null);
   const [run, setRun] = useState<Run | null>(null); // the one on screen
   const [running, setRunning] = useState(false);
+  const [viewing, setViewing] = useState<number | null>(null); // the past run in the side panel
+  const [viewed, setViewed] = useState<Run | null>(null);
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
   const [prompt, setPrompt] = useState(project.system_prompt);
@@ -109,20 +116,21 @@ export default function Evals({ project, catalog, onSaved, admin }: Props) {
 
   async function open(id: number) {
     setNote("");
+    setViewed(null); // not the run looked at before
+    setViewing(id);
     const response = await apiFetch(`/api/evals/${id}`);
     if (!response.ok) return setNote(await errorFrom(response));
-    setRun(await response.json());
+    setViewed(await response.json());
   }
 
-  async function savePrompt() {
-    if (!run) return;
+  async function savePrompt(tested: Run) {
     setSaving(true);
     setNote("");
     try {
       const response = await apiFetch(`/api/collections/${project.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ system_prompt: run.system_prompt, eval_run_id: run.id }),
+        body: JSON.stringify({ system_prompt: tested.system_prompt, eval_run_id: tested.id }),
       });
       if (!response.ok) throw new Error(await errorFrom(response));
       await onSaved();
@@ -134,13 +142,24 @@ export default function Evals({ project, catalog, onSaved, admin }: Props) {
   }
 
   const finished = run !== null && run.results.length >= run.total;
-  const canSave = finished && run.verdict && run.verdict !== "block" && run.system_prompt !== project.system_prompt;
+  // Saving is offered only for a full run of instructions that aren't the saved ones already
+  const saveButton = (tested: Run | null) =>
+    admin &&
+    tested &&
+    tested.results.length >= tested.total &&
+    tested.verdict &&
+    tested.verdict !== "block" &&
+    tested.system_prompt !== project.system_prompt && (
+      <button type="button" onClick={() => savePrompt(tested)} disabled={saving} className={`${button} self-start`}>
+        {saving ? <Busy label="Saving..." /> : tested.verdict === "warn" ? "Save this prompt anyway" : "Save this prompt"}
+      </button>
+    );
 
   return (
     <section className="mx-auto flex max-w-3xl flex-col gap-4 px-4 py-6">
       <div role="tablist" className="flex gap-2">
         {/* Visitors can't run anything, so that tab only appears for a run they opened */}
-        {TABS.filter((name) => name !== "Run" || admin || run).map((name) => (
+        {TABS.filter((name) => name !== "Run" || admin).map((name) => (
           <button
             key={name}
             type="button"
@@ -152,14 +171,14 @@ export default function Evals({ project, catalog, onSaved, admin }: Props) {
             }}
             className={`${button} ${tab === name ? "bg-accent text-white" : ""}`}
           >
-            {name === "Run" && !admin ? "Run details" : name}
+            {name}
           </button>
         ))}
       </div>
 
       {!admin && tab !== "Results" && (
         <p className="rounded-xl border border-line bg-surface p-3 text-sm">
-          These are read only. Running evals and editing test cases is for the admin.
+          Read only: running evals and editing test cases is for the admin.
         </p>
       )}
 
@@ -242,17 +261,7 @@ export default function Evals({ project, catalog, onSaved, admin }: Props) {
                 </p>
               )}
               <Report run={run} showAll />
-              {admin && canSave && (
-                <button type="button" onClick={savePrompt} disabled={saving} className={`${button} self-start`}>
-                  {saving ? (
-                    <Busy label="Saving..." />
-                  ) : run.verdict === "warn" ? (
-                    "Save this prompt anyway"
-                  ) : (
-                    "Save this prompt"
-                  )}
-                </button>
-              )}
+              {saveButton(run)}
             </div>
           )}
         </>
@@ -265,53 +274,76 @@ export default function Evals({ project, catalog, onSaved, admin }: Props) {
           <p className="text-sm text-muted">No runs yet.</p>
         ) : (
           <ul className="flex flex-col gap-2">
-            {runs.map((r) => (
-              <li key={r.id} className="rounded-xl border border-line bg-surface p-3 text-sm">
-                <p className="font-medium">
-                  {new Date(r.created_at).toLocaleString()} · passed {r.passed} of {r.done}
-                  {r.done < r.total &&
-                    (r.active ? (
-                      <span className="text-amber-600">
-                        {" "}
-                        · running, {r.done} of {r.total}
-                      </span>
-                    ) : (
-                      ` · stopped at ${r.done}`
-                    ))}
-                </p>
-                <p className="text-xs text-muted">
-                  {r.setup.mode === "search" ? "Search only" : `${r.points} of ${r.done * 2} points · ${r.setup.answer_model}`}
-                  {" · rerank "}
-                  {r.setup.reranker === "off" ? "off" : "on"}
-                  {r.setup.counts === false && " · trial run"}
-                  {r.system_prompt === project.system_prompt && " · saved prompt"}
-                </p>
-                <div className="mt-2 flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      open(r.id);
-                      setTab("Run");
-                    }}
-                    className={button}
+            {runs.map((r) => {
+              const unfinished = r.done < r.total;
+              return (
+                <li key={r.id} className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-3 text-sm">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                    <p className="text-base font-semibold">
+                      {!unfinished ? (
+                        `${r.passed} of ${r.total} passed`
+                      ) : (
+                        <span className={r.active ? "text-amber-600" : ""}>
+                          {r.active ? "Running" : "Stopped"}: {r.done} of {r.total} done, {r.passed} passed
+                        </span>
+                      )}
+                    </p>
+                    <p className="text-xs text-muted">{when(r.created_at)}</p>
+                  </div>
+                  {/* green passed, red failed, and grey for the cases that never ran */}
+                  <span
+                    role="img"
+                    aria-label={`${r.passed} passed, ${r.done - r.passed} failed, ${r.total - r.done} not run`}
+                    className="flex h-2 overflow-hidden rounded-full bg-gray-400/50"
                   >
-                    View
-                  </button>
-                  {admin && r.done < r.total && !r.active && (
+                    <span className="bg-green-600" style={{ width: `${(100 * r.passed) / r.total}%` }} />
+                    <span className="bg-red-500" style={{ width: `${(100 * (r.done - r.passed)) / r.total}%` }} />
+                  </span>
+                  <p className="text-xs text-muted">
+                    {r.setup.mode === "search"
+                      ? "Search only"
+                      : `${r.points} of ${r.done * 2} points · ${modelName(String(r.setup.answer_model))}`}
+                    {r.setup.reranker === "off" && " · rerank off"}
+                    {r.setup.counts === false && " · trial run"}
+                    {r.system_prompt === project.system_prompt && " · saved instructions"}
+                  </p>
+                  <div className="flex gap-2">
                     <button
                       type="button"
-                      disabled={running}
-                      onClick={() => go(() => apiFetch(`/api/evals/${r.id}`))}
+                      onClick={() => open(r.id)}
                       className={button}
                     >
-                      Resume
+                      View
                     </button>
-                  )}
-                </div>
-              </li>
-            ))}
+                    {admin && unfinished && !r.active && (
+                      <button
+                        type="button"
+                        disabled={running}
+                        onClick={() => go(() => apiFetch(`/api/evals/${r.id}`))}
+                        className={button}
+                      >
+                        Resume
+                      </button>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         ))}
+
+      <RunDrawer
+        open={viewing !== null}
+        run={viewed}
+        note={viewing !== null ? note : ""}
+        onClose={() => {
+          setViewing(null);
+          setViewed(null); // a closed panel holds nothing
+          setNote("");
+        }}
+      >
+        {saveButton(viewed)}
+      </RunDrawer>
 
       {tab === "Test cases" && <EvalCases projectId={project.id} canEdit={admin} />}
     </section>
