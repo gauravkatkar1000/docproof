@@ -238,11 +238,11 @@ def process_document(
 
 
 @router.get("/documents/{document_id}/file")
-def view_document(document_id: int, store: Store, download: bool = False) -> Response:
+def view_document(document_id: int, store: Store, download: bool = False, section: str = "") -> Response:
     found = store.get_file(document_id)
     if not found:
         raise HTTPException(404, "File not found.")
-    return show_file(found["name"], bytes(found["file"]), download)
+    return show_file(found["name"], bytes(found["file"]), download, section)
 
 
 @router.delete("/documents/{document_id}", status_code=204, dependencies=ADMIN)

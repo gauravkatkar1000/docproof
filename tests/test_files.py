@@ -108,3 +108,20 @@ def test_uploads_are_never_served_as_html(name, media):
 def test_download_keeps_unusual_file_names_safe():
     header = show_file('pol"icy é.docx', docx("x"), download=True).headers["content-disposition"]
     assert header == "attachment; filename*=UTF-8''pol%22icy%20%C3%A9.docx"
+
+
+def test_the_cited_section_is_marked_up_to_the_next_heading():
+    file = io.BytesIO()
+    document = Document()
+    for text, heading in (("Leave", True), ("five days", False), ("Pay", True), ("monthly", False)):
+        document.add_heading(text) if heading else document.add_paragraph(text)
+    document.save(file)
+    page = show_file("p.docx", file.getvalue(), download=False, section="Leave").body.decode()
+    assert '<h2 class="cited" id="cited">Leave</h2><p class="cited">five days</p><h2>Pay</h2><p>monthly</p>' in page
+
+
+def test_markdown_is_escaped_when_a_section_is_marked():
+    page = show_file("p.md", b"# Leave\n<script>x</script>", download=False, section="Leave")
+    assert "default-src 'none'" in page.headers["content-security-policy"]
+    body = page.body.decode()
+    assert "&lt;script&gt;" in body and "<script>" not in body and 'class="text cited" id="cited"' in body

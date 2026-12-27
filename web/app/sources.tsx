@@ -1,4 +1,5 @@
 import { OpenDoc } from "./doc-panel";
+import { toDoc, viewUrl } from "./open-source";
 import { citedNumbers, Source } from "./types";
 
 // Numbers match the [1], [2] citations in the answer
@@ -30,19 +31,13 @@ export default function Sources({ sources, answer, reranked, onOpen }: Props) {
               {source.document_id && onOpen ? (
                 <button
                   type="button"
-                  onClick={() =>
-                    onOpen({
-                      id: source.document_id!,
-                      name: source.document,
-                      page: Number(/^Page (\d+)$/.exec(source.heading)?.[1]) || undefined,
-                    })
-                  }
+                  onClick={() => onOpen(toDoc(source))}
                   className="underline"
                 >
                   {source.document}
                 </button>
               ) : source.document_id ? (
-                <a href={`/api/documents/${source.document_id}/file`} target="_blank" rel="noopener" className="underline">
+                <a href={viewUrl(toDoc(source))} target="_blank" rel="noopener" className="underline">
                   {source.document}
                 </a>
               ) : (

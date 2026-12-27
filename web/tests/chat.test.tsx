@@ -78,7 +78,21 @@ describe("sources", () => {
     const open = vi.fn();
     render(<Sources sources={sources} answer="[1]" onOpen={open} />);
     await userEvent.click(screen.getByText("used.pdf", { selector: "button" }));
-    expect(open).toHaveBeenCalledWith({ id: 1, name: "used.pdf", page: 2 });
+    expect(open).toHaveBeenCalledWith({ id: 1, name: "used.pdf", page: 2, section: "Page 2" });
+  });
+});
+
+describe("citations", () => {
+  it("opens the cited section from a number in the answer", async () => {
+    const open = vi.fn();
+    const turn = {
+      id: 1, question: "q", answer: "Yes [1, 2]. Not [9].",
+      sources: [sources[0], { document_id: 2, document: "b.docx", heading: "Leave", excerpt: "x" }],
+    };
+    render(<Thread turns={[turn]} project={project} onPick={() => {}} onOpen={open} />);
+    await userEvent.click(screen.getByRole("button", { name: "Open source 2" }));
+    expect(open).toHaveBeenCalledWith({ id: 2, name: "b.docx", section: "Leave" });
+    expect(screen.queryByRole("button", { name: "Open source 9" })).toBeNull();
   });
 });
 

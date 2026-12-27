@@ -1,13 +1,12 @@
 "use client"; // the document shown beside the chat
 
-export type OpenDoc = { id: number; name: string; page?: number };
+import { viewUrl } from "./open-source";
+
+export type OpenDoc = { id: number; name: string; page?: number; section?: string };
 
 export default function DocPanel({ doc, onClose }: { doc: OpenDoc; onClose: () => void }) {
   const url = `/api/documents/${doc.id}/file`;
-  // Hints for PDF viewers: no thumbnail strip, fit the width, jump to the cited page
-  const src = doc.name.toLowerCase().endsWith(".pdf")
-    ? `${url}#navpanes=0&view=FitH${doc.page ? `&page=${doc.page}` : ""}`
-    : url;
+  const src = viewUrl(doc);
 
   return (
     // On small screens it covers the chat; from "lg" up the two sit side by side

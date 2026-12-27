@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import Markdown from "./markdown";
 import { OpenDoc } from "./doc-panel";
 import Sources from "./sources";
+import { openSource } from "./open-source";
 import { Collection, Turn, usd } from "./types";
 
 // Shown on the empty screen of the HR demo and its copies: a gift, Hinglish, a broad one and a trap
@@ -72,7 +73,11 @@ export default function Thread({ turns, project, onPick, onOpen }: Props) {
 
           {turn.answer !== undefined ? (
             <>
-              <Markdown text={turn.answer} />
+              <Markdown
+                text={turn.answer}
+                citations={turn.sources?.length}
+                onCite={(n) => openSource(turn.sources?.[n - 1], onOpen)}
+              />
               <Sources sources={turn.sources ?? []} answer={turn.answer} reranked={turn.reranked} onOpen={onOpen} />
               {turn.not_searched && turn.not_searched.length > 0 && (
                 <p className="text-xs text-amber-600">

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Markdown from "./markdown";
 import { apiFetch } from "./admin";
 import Sources from "./sources";
+import { openSource } from "./open-source";
 import { describeTimings, Timings } from "./timings";
 import { Source, usd } from "./types";
 import { OpenDoc } from "./doc-panel";
@@ -101,7 +102,11 @@ export default function History({ version, projectId, narrow, onOpen }: Props) {
               )}
               <div className="mt-3">
                 {item.answer !== null ? (
-                  <Markdown text={item.answer} />
+                  <Markdown
+                    text={item.answer}
+                    citations={item.sources?.length}
+                    onCite={(n) => openSource(item.sources?.[n - 1], onOpen)}
+                  />
                 ) : (
                   <p className="text-sm text-red-500">{item.error}</p>
                 )}
