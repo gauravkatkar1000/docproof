@@ -79,7 +79,7 @@ export default function Thread({ turns, project, onPick, onOpen }: Props) {
                 citations={turn.sources?.length}
                 onCite={(n) => openSource(turn.sources?.[n - 1], onOpen)}
               />
-              <Sources sources={turn.sources ?? []} answer={turn.answer} reranked={turn.reranked} onOpen={onOpen} />
+              <Sources sources={turn.sources ?? []} answer={turn.answer} onOpen={onOpen} />
               {turn.not_searched && turn.not_searched.length > 0 && (
                 <p className="text-xs text-amber-600">
                   Not searched because not ready: {turn.not_searched.map(displayName).join(", ")}
@@ -98,10 +98,18 @@ export default function Thread({ turns, project, onPick, onOpen }: Props) {
           )}
 
           {turn.meta && (
-            <p className="text-xs text-muted">
-              {turn.meta.model} · {turn.seconds}s · {turn.meta.input_tokens} in /{" "}
-              {turn.meta.output_tokens} out · {usd(turn.meta.cost_usd)}
-            </p>
+            <div className="flex flex-wrap items-start gap-x-3 text-xs text-muted">
+              <p className="py-0.5">
+                {turn.seconds}s · {usd(turn.meta.cost_usd)}
+              </p>
+              <details>
+                <summary className="py-0.5 underline">How this was answered</summary>
+                <p>
+                  Model {turn.meta.model} · {turn.meta.input_tokens} tokens in, {turn.meta.output_tokens} out
+                  {turn.sources && turn.sources.length > 0 && (turn.reranked ? " · passages reranked" : " · not reranked")}
+                </p>
+              </details>
+            </div>
           )}
         </article>
       ))}

@@ -7,11 +7,10 @@ import { citedNumbers, Source } from "./types";
 type Props = {
   sources: Source[];
   answer: string; // to see which ones it cited
-  reranked?: boolean;
   onOpen?: (doc: OpenDoc) => void; // without it, names open in a new tab
 };
 
-export default function Sources({ sources, answer, reranked, onOpen }: Props) {
+export default function Sources({ sources, answer, onOpen }: Props) {
   if (sources.length === 0) return null;
   const cited = citedNumbers(answer);
   const names = (list: Source[]) => [...new Set(list.map((s) => s.document))];
@@ -51,7 +50,6 @@ export default function Sources({ sources, answer, reranked, onOpen }: Props) {
       <summary className="text-muted">
         {used.length ? <span className="text-foreground">Used: {used.map(displayName).join(", ")}</span> : "No document was cited"}
         {unused.length > 0 && <span> · Searched, not used: {unused.map(displayName).join(", ")}</span>}
-        {reranked && <span> · reranked</span>}
       </summary>
       {cited.size > 0 && <ol className="mt-2 flex flex-col gap-3">{passages(true)}</ol>}
       {sources.some((_, index) => !cited.has(index + 1)) && (

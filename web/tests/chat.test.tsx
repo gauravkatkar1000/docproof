@@ -61,10 +61,9 @@ const sources = [
 
 describe("sources", () => {
   it("separates cited documents from ones only searched", () => {
-    render(<Sources sources={sources} answer="Yes [1]." reranked />);
+    render(<Sources sources={sources} answer="Yes [1]." />);
     expect(screen.getByText("Used: used.pdf")).toBeInTheDocument();
     expect(screen.getByText(/Searched, not used: unused.docx/)).toBeInTheDocument();
-    expect(screen.getByText(/· reranked/)).toBeInTheDocument();
   });
 
   it("says when nothing was cited, and renders nothing without sources", () => {
@@ -117,7 +116,7 @@ describe("conversation", () => {
       ],
     });
     expect(screen.getByText(/Not searched because not ready: big.pdf/)).toBeInTheDocument();
-    expect(screen.getByText(/3 in \/ 4 out/)).toBeInTheDocument();
+    expect(screen.getByText(/3 tokens in, 4 out/)).toBeInTheDocument();
     expect(screen.getByText("Thinking...")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(pick).toHaveBeenCalledWith("two");
