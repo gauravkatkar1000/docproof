@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { apiFetch } from "./admin";
 import { OpenDoc } from "./doc-panel";
+import { displayName } from "./names";
 import { Collection, errorFrom } from "./types";
 
 type Doc = { id: number; name: string; chunks: number; ready: number };
@@ -199,14 +200,14 @@ export default function Sidebar({ project, canEdit, canDelete, children, usedIds
               title={`Open ${doc.name}`}
               className={`min-w-0 flex-1 truncate rounded-lg px-2 py-2 text-left text-sm ${doc.id === openId ? "bg-background font-medium" : ""}`}
             >
-              {doc.name}
+              {displayName(doc.name)}
             </button>
             {canDelete && (
               <button
                 type="button"
                 disabled={busy}
                 onClick={() => remove(doc.id)}
-                aria-label={`Remove ${doc.name}`}
+                aria-label={`Remove ${displayName(doc.name)}`}
                 className="px-2 text-xs text-muted hover:text-red-500"
               >
                 {confirming === doc.id ? "Remove?" : "✕"}

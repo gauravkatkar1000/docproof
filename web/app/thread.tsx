@@ -5,6 +5,7 @@ import Markdown from "./markdown";
 import { OpenDoc } from "./doc-panel";
 import Sources from "./sources";
 import { openSource } from "./open-source";
+import { displayName } from "./names";
 import { Collection, Turn, usd } from "./types";
 
 // Shown on the empty screen of the HR demo and its copies: a gift, Hinglish, a broad one and a trap
@@ -81,7 +82,7 @@ export default function Thread({ turns, project, onPick, onOpen }: Props) {
               <Sources sources={turn.sources ?? []} answer={turn.answer} reranked={turn.reranked} onOpen={onOpen} />
               {turn.not_searched && turn.not_searched.length > 0 && (
                 <p className="text-xs text-amber-600">
-                  Not searched because not ready: {turn.not_searched.join(", ")}
+                  Not searched because not ready: {turn.not_searched.map(displayName).join(", ")}
                 </p>
               )}
             </>

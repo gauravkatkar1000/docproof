@@ -1,5 +1,6 @@
 "use client"; // the document shown beside the chat
 
+import { displayName } from "./names";
 import { viewUrl } from "./open-source";
 
 export type OpenDoc = { id: number; name: string; page?: number; section?: string };
@@ -11,11 +12,11 @@ export default function DocPanel({ doc, onClose }: { doc: OpenDoc; onClose: () =
   return (
     // On small screens it covers the chat; from "lg" up the two sit side by side
     <section
-      aria-label={`Document: ${doc.name}`}
+      aria-label={`Document: ${displayName(doc.name)}`}
       className="flex min-w-0 flex-1 flex-col border-l border-line bg-surface"
     >
       <div className="flex items-center gap-3 border-b border-line px-3 py-2 text-sm">
-        <h2 className="min-w-0 flex-1 truncate font-medium">{doc.name}</h2>
+        <h2 className="min-w-0 flex-1 truncate font-medium">{displayName(doc.name)}</h2>
         <a href={src} target="_blank" rel="noopener" className="text-muted underline">
           New tab
         </a>
@@ -27,7 +28,7 @@ export default function DocPanel({ doc, onClose }: { doc: OpenDoc; onClose: () =
         </button>
       </div>
       {/* key: reload when the page number changes. The server never sends uploads as their own HTML. */}
-      <iframe key={src} src={src} title={doc.name} className="min-h-0 flex-1" />
+      <iframe key={src} src={src} title={displayName(doc.name)} className="min-h-0 flex-1" />
     </section>
   );
 }

@@ -1,3 +1,4 @@
+import { displayName } from "../app/names";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
@@ -94,5 +95,13 @@ describe("document panel", () => {
     expect(screen.getByTitle("a.docx")).toHaveAttribute("src", "/api/documents/4/file");
     await userEvent.click(screen.getByRole("button", { name: "Close document" }));
     expect(close).toHaveBeenCalled();
+  });
+});
+
+describe("document names", () => {
+  it("drops numbering, underscores and the extension", () => {
+    expect(displayName("HR_Policy_01_Workplace_Conduct_and_Employee_Relations.docx")).toBe("Workplace Conduct and Employee Relations");
+    expect(displayName("annual_report_2024.pdf")).toBe("annual report 2024");
+    expect(displayName("leave.md")).toBe("leave.md");
   });
 });
