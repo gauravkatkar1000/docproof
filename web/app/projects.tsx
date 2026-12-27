@@ -2,6 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import { apiFetch } from "./admin";
+import Intro from "./intro";
 import { saveProjectKey } from "./keys";
 import { Collection, errorFrom } from "./types";
 
@@ -37,8 +38,10 @@ export default function Projects({ projects, onCreated }: Props) {
 
   return (
     <section className="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-10">
+      <Intro demo={projects?.find((p) => p.demo)} />
+
       <div>
-        <h2 className="text-2xl font-semibold">Choose a project</h2>
+        <h3 className="text-xl font-semibold">Projects</h3>
         <p className="mt-1 text-sm text-muted">Each project answers only from its own documents.</p>
       </div>
 

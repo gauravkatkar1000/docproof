@@ -128,7 +128,7 @@ describe("admin", () => {
     await open("project/1", true);
     await userEvent.type(screen.getByRole("textbox", { name: "Question" }), "half");
     window.location.hash = "";
-    await screen.findByText("Choose a project");
+    await screen.findByText("Projects", { selector: "h3" });
     window.location.hash = "project/1";
     await waitFor(() => expect(screen.getByRole("textbox", { name: "Question" })).toHaveValue("half"));
     await userEvent.click(screen.getByRole("button", { name: "Sign out" }));

@@ -212,3 +212,13 @@ describe("eval details", () => {
     expect(screen.getByText("Invented a fact. Citation problem. wrong")).toBeInTheDocument();
   });
 });
+
+describe("intro", () => {
+  it("links to the demo and its results, and to the code", () => {
+    render(<Projects projects={[{ ...project, demo: true }]} onCreated={async () => {}} />);
+    expect(screen.getByRole("heading", { name: "Ask your documents. Check every answer." })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Try the HR demo" })).toHaveAttribute("href", "#project/1");
+    expect(screen.getByRole("link", { name: "See the eval results" })).toHaveAttribute("href", "#evals/1");
+    expect(screen.getByRole("link", { name: "GitHub" })).toHaveAttribute("href", "https://github.com/gauravkatkar1000/docproof");
+  });
+});
