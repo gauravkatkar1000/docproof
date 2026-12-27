@@ -2,6 +2,9 @@
 
 Upload documents into collections and ask questions answered from them, with sources.
 
+**Live demo:** <https://docproof-ai.vercel.app>. Open the HR Policies project and ask a question.
+Visitors get a few questions a day, because it runs on free model quotas.
+
 > **Status: work in progress.** On 27 December 2026 the saved HR prompt passed all 25 test
 > cases (50 of 50 answer points). Treat that as optimistic: search settings, prompt and grader
 > were tuned against these same cases, on one small document set.
