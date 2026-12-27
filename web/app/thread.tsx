@@ -73,7 +73,7 @@ export default function Thread({ turns, project, onPick, onOpen }: Props) {
         <article
           key={turn.id}
           ref={index === turns.length - 1 ? latest : undefined}
-          className="flex scroll-mt-4 flex-col gap-3"
+          className="flex min-w-0 scroll-mt-4 flex-col gap-3 [overflow-wrap:anywhere]"
         >
           <p className="max-w-[85%] self-end whitespace-pre-wrap break-words rounded-2xl rounded-br-sm bg-accent px-4 py-2 text-white">
             {turn.question}

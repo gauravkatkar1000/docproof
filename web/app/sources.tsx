@@ -16,7 +16,7 @@ export default function Sources({ sources, answer, reranked, onOpen }: Props) {
   const used = names(sources.filter((_, index) => cited.has(index + 1)));
   const unused = names(sources).filter((name) => !used.includes(name));
   return (
-    <details className="rounded-xl border border-line bg-surface px-3 py-2 text-sm">
+    <details className="min-w-0 rounded-xl border border-line bg-surface px-3 py-2 text-sm [overflow-wrap:anywhere]">
       <summary className="text-muted">
         {used.length ? <span className="text-foreground">Used: {used.join(", ")}</span> : "No document was cited"}
         {unused.length > 0 && <span> · Searched, not used: {unused.join(", ")}</span>}
