@@ -81,7 +81,8 @@ export default function History({ version, projectId, narrow, onOpen }: Props) {
         ))}
       </dl>
       <p className="text-xs text-muted">
-        You pay nothing on the free tier. Showing the latest {items.length} requests.
+        The totals cover all {totals.requests.toLocaleString()} requests; the list shows the latest {items.length}. You pay
+        nothing on the free tier.
       </p>
 
       {items.length === 0 && <p className="text-sm text-muted">No questions yet.</p>}
