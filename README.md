@@ -78,6 +78,21 @@ docker build -t docproof .
 docker run --rm --env-file .env -p 8000:8000 docproof
 ```
 
+## Deploy
+
+Two Vercel projects from this repository, and a separate Neon branch for production.
+
+1. **Database:** create a Neon branch named `production`. A branch starts with a copy of its
+   parent's data. Use its pooled connection string.
+2. **API project:** root directory `./`. Vercel finds FastAPI in `app/main.py`. Set
+   `DATABASE_URL`, `GEMINI_API_KEY`, `ADMIN_PASSWORD` (a new one), and optionally
+   `GROQ_API_KEY`, `COHERE_API_KEY` and `VISITOR_TOTAL_PER_DAY`.
+3. **Web project:** root directory `web`. Set `API_URL` to the API project's address before
+   building, then redeploy if it changes.
+
+Visitors can read every document and ask questions, so upload only public or made-up files.
+Questions use the same free quotas as evals.
+
 ## Settings
 
 | Variable | Needed | Meaning |
