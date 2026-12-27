@@ -16,6 +16,9 @@ Visitors get a few questions a day, because it runs on free model quotas.
   can delete. The HR demo is view only, with **Make my own copy** to try changes on it
 - Each browser sees its own question history; the admin sees everyone's
 - Open any uploaded file beside the chat; DOCX is shown as a preview
+- Click a citation such as [1] to open the document at that section, highlighted (DOCX and
+  Markdown; a PDF opens at the cited page, without highlighting)
+- Sample questions on the HR demo, and a phone layout checked at 360 to 500px
 - Upload PDF, DOCX, Markdown or text; each file shows its indexing status
 - Answers show which documents they cited and which were only searched
 - An **Evals** screen per project: run them, see earlier runs, edit the test cases
@@ -202,7 +205,7 @@ a project returns that key once.
 | `GET /collections/{id}/documents` | List documents |
 | `POST /collections/{id}/documents` | Upload, up to 4 MB and 300 chunks; only the admin can replace a file (**owner**) |
 | `POST /documents/{id}/process` | Embed the next 40 chunks; repeat until `ready` equals `chunks` (**owner**) |
-| `GET /documents/{id}/file` | View the uploaded file (`?download=1` to save it) |
+| `GET /documents/{id}/file` | View the uploaded file (`?download=1` to save it, `?section=` to highlight one) |
 | `DELETE /documents/{id}` | Remove a document (**admin**) |
 
 Visitors share a daily allowance, set in `app/config.py`: 10 new projects, 10 uploads and
@@ -247,7 +250,7 @@ A `system_prompt` sent with a question applies to that question only.
 | `app/conversation.py` | What a follow-up question is given from earlier in the chat |
 | `app/rerank.py` | Reorders search results, keeps the best 10 |
 | `db/schema.sql` | Tables |
-| `web/` | Next.js page |
+| `web/` | Next.js page, and the social preview image |
 | `tests/`, `web/tests/` | Backend and frontend tests |
 
 To add a provider, write a class with `model` and `generate()`, add it in
