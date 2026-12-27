@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, act } from "@testing-library/react"
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import EvalSave from "../app/eval-save";
-import History from "../app/history";
+import History, { when } from "../app/history";
 import Projects from "../app/projects";
 import PromptDrawer from "../app/prompt-drawer";
 import SignIn from "../app/sign-in";
@@ -182,6 +182,13 @@ describe("history", () => {
     expect(api.keys()).toHaveLength(1);
   });
 
+  it("says when in plain words", () => {
+    const now = new Date(2026, 11, 27, 20, 0);
+    expect(when(new Date(2026, 11, 27, 19, 8).toISOString(), now)).toBe("Today, 7:08 PM");
+    expect(when(new Date(2026, 11, 26, 9, 0).toISOString(), now)).toBe("Yesterday, 9:00 AM");
+    expect(when(new Date(2026, 11, 24, 9, 0).toISOString(), now)).toBe("24 Dec, 9:00 AM");
+  });
+
   it("handles an empty list and a failure", async () => {
     fakeApi({ "GET /api/requests": [{ body: log([]) }, { status: 500 }] });
     const { rerender } = render(<History version={0} />);
@@ -219,5 +226,33 @@ describe("intro", () => {
     expect(screen.getByRole("link", { name: "Try the HR demo" })).toHaveAttribute("href", "#project/1");
     expect(screen.getByRole("link", { name: "See the eval results" })).toHaveAttribute("href", "#evals/1");
     expect(screen.getByRole("link", { name: "GitHub" })).toHaveAttribute("href", "https://github.com/gauravkatkar1000/docproof");
+  });
+});
+
+describe("admin access", () => {
+  it.each([
+    ["Mozilla/5.0 (Linux; Android 14)", /^intent:gauravkatkar1000@gmail\.com\?.*package=com\.google\.android\.gm;end$/],
+    ["Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)", /^googlegmail:\/\/\/co\?to=gauravkatkar1000@gmail\.com&/],
+  ])("opens the Gmail app on a phone: %s", (agent, expected) => {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(agent);
+    const location = { href: "" };
+    vi.stubGlobal("location", location);
+    render(<Projects projects={[]} canEdit={false} onCreated={async () => {}} />);
+    fireEvent.click(screen.getByRole("link", { name: "Request admin access" }));
+    expect(location.href).toMatch(expected);
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("is offered to visitors by email, and not to the admin", () => {
+    const { rerender } = render(<Projects projects={[]} canEdit={false} onCreated={async () => {}} />);
+    const href = screen.getByRole("link", { name: "Request admin access" }).getAttribute("href")!;
+    const url = new URL(href);
+    expect(url.origin + url.pathname).toBe("https://mail.google.com/mail/");
+    expect(url.searchParams.get("to")).toBe("gauravkatkar1000@gmail.com");
+    expect(url.searchParams.get("su")).toBe("DocProof admin access request");
+    expect(url.searchParams.get("body")).toContain("Hi Gaurav,\n");
+    rerender(<Projects projects={[]} canEdit onCreated={async () => {}} />);
+    expect(screen.queryByRole("link", { name: "Request admin access" })).toBeNull();
   });
 });

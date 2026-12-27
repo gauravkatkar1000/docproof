@@ -39,7 +39,7 @@ export default function Composer(props: Props) {
   }
 
   return (
-    <form onSubmit={send} className="rounded-2xl border border-line bg-surface p-2 focus-within:border-accent">
+    <form onSubmit={send} className="relative rounded-2xl border border-line bg-surface p-2 focus-within:border-accent">
       <label htmlFor="question" className="sr-only">
         Question
       </label>
@@ -51,9 +51,9 @@ export default function Composer(props: Props) {
         onChange={(event) => onQuestion(event.target.value)}
         onKeyDown={onKeyDown}
         placeholder="Ask a question"
-        className="max-h-40 w-full resize-none bg-transparent px-2 py-2 outline-none [field-sizing:content]"
+        className="max-h-40 w-full resize-none bg-transparent px-2 py-2 outline-none [field-sizing:content] max-md:pr-20"
       />
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex items-center gap-1.5 md:flex-wrap md:gap-2">
         {catalog && (
           <>
             {catalog.available.length > 1 && (
@@ -78,7 +78,7 @@ export default function Composer(props: Props) {
               aria-label="Model"
               value={choice}
               onChange={(event) => props.onChoice(event.target.value)}
-              className="w-44 truncate rounded-lg border border-line bg-surface px-2 py-1.5 text-sm"
+              className="min-w-0 flex-1 truncate rounded-lg border border-line bg-surface px-1 py-1.5 text-xs md:w-44 md:flex-none md:px-2 md:text-sm"
             >
               {/* Blocked models aren't offered: why they are blocked is our business */}
               {catalog.models
@@ -95,23 +95,25 @@ export default function Composer(props: Props) {
           <button
             type="button"
             onClick={props.onEditPrompt}
-            className="rounded-lg border border-line px-3 py-1.5 text-sm hover:border-accent"
+            // Phones have no room for the state, so a change from the usual one shows as a coloured border
+            className={`shrink-0 whitespace-nowrap rounded-lg border px-2 py-1.5 text-xs hover:border-accent md:px-3 md:text-sm ${props.promptState === "saved" ? "border-line" : "border-line max-md:border-accent"}`}
           >
-            Instructions <span className="text-muted">· {props.promptState}</span>
+            Instructions <span className="text-muted max-md:hidden">· {props.promptState}</span>
           </button>
         )}
         {catalog && (
           <button
             type="button"
             onClick={props.onEditMemory}
-            className="rounded-lg border border-line px-3 py-1.5 text-sm hover:border-accent"
+            // Phones have no room for the state, so a change from the usual one shows as a coloured border
+            className={`shrink-0 whitespace-nowrap rounded-lg border px-2 py-1.5 text-xs hover:border-accent md:px-3 md:text-sm ${props.memoryState === "default" ? "border-line" : "border-line max-md:border-accent"}`}
           >
-            Memory rules <span className="text-muted">· {props.memoryState}</span>
+            Memory rules <span className="text-muted max-md:hidden">· {props.memoryState}</span>
           </button>
         )}
         <button
           disabled={!canSend}
-          className="ml-auto rounded-lg bg-accent px-4 py-1.5 text-sm font-medium text-white disabled:opacity-40"
+          className="rounded-lg bg-accent px-4 py-1.5 text-sm font-medium text-white disabled:opacity-40 max-md:absolute max-md:right-2 max-md:top-2 md:ml-auto"
         >
           {loading ? "Sending..." : "Send"}
         </button>

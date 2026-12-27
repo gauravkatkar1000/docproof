@@ -150,6 +150,8 @@ def test_eval_runs_record_each_question_once():
     assert evals.get(run["id"])["results"] == [{"passed": True}]
     assert evals.last_complete(hr, "p", later)["id"] == run["id"]
     assert evals.last_complete(hr, "p", run["id"]) is None
+    assert evals.last_complete(hr, "p", later, "seen")["id"] == run["id"]
+    assert evals.last_complete(hr, "p", later, "other documents") is None
     assert evals.history(hr, run["id"] + 1)[0]["passed"] == 1
 
 

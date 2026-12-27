@@ -2,6 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import { apiFetch } from "./admin";
+import AdminAccess from "./admin-access";
 import Intro from "./intro";
 import { Collection, errorFrom } from "./types";
 
@@ -78,6 +79,8 @@ export default function Projects({ projects, canEdit, onCreated }: Props) {
         </form>
       )}
       {error && <p className="text-sm text-red-500">{error}</p>}
+
+      {!canEdit && <AdminAccess />}
     </section>
   );
 }

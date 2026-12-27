@@ -73,7 +73,7 @@ class Evals:
     def history(self, collection_id, before_id, limit=5):
         return []
 
-    def last_complete(self, collection_id, prompt, before_id):
+    def last_complete(self, collection_id, prompt, before_id, seen=None):
         done = [r for r in self.runs.values()
                 if r["system_prompt"] == prompt and r["id"] < before_id and r["setup"]["counts"] and len(r["results"]) == len(r["questions"])]
         return done[-1] if done else None
@@ -151,8 +151,8 @@ def test_project_without_questions_cannot_change_its_prompt(fakes):
 
 def test_hr_questions_are_well_formed():
     questions = load_questions("HR Policies")
-    assert len(questions) == 25
-    assert len({q["question"] for q in questions}) == len({q["id"] for q in questions}) == 25
+    assert len(questions) == 30
+    assert len({q["question"] for q in questions}) == len({q["id"] for q in questions}) == 30
     assert sum(q["type"] == "not-specified" for q in questions) == 3
     # search keeps 5 chunks, so no case may need more sections than that
     assert all(sum(map(len, q["sections"].values())) <= 5 for q in questions)

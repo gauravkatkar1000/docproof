@@ -200,9 +200,19 @@ export default function Assistant() {
   return (
     <div className="flex h-dvh flex-col">
       <header className="relative flex items-center gap-3 border-b border-line px-4 py-3">
-        <a href="#" className="font-semibold">
-          {route ? "← Projects" : "DocProof"}
+        {/* On phones the app name makes way for Back once you leave the home page */}
+        <a href="#" className={`font-semibold ${route ? "max-md:!hidden" : ""}`} /* ! beats the phone rule for header links */>
+          DocProof
         </a>
+        {route && (
+          // One step up, not the browser's history, so it works after a refresh or a shared link
+          <a
+            href={evalsFor ? `#project/${evalsFor.id}` : "#"}
+            className="tap shrink-0 rounded-lg border border-line px-3 py-1 text-sm hover:border-accent"
+          >
+            ← Back
+          </a>
+        )}
         {chatting && <h1 className="min-w-0 truncate text-muted">{project?.name}</h1>}
         {evalsFor && (
           <h1 className="min-w-0 truncate text-muted">
@@ -375,7 +385,10 @@ export default function Assistant() {
 
       <div className="flex items-center justify-end gap-3 border-t border-line px-4 text-xs">
         {chatting && (
-          <p className="min-w-0 flex-1 text-muted">Questions and answers are saved. Don&apos;t enter personal information.</p>
+          <p className="min-w-0 flex-1 text-muted">
+            <span className="hidden md:inline">Questions and answers are saved. Don&apos;t enter personal information.</span>
+            <span className="md:hidden">Chats are saved. No personal info.</span>
+          </p>
         )}
       <button
         type="button"

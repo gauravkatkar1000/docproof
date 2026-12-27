@@ -5,20 +5,22 @@ Upload documents into collections and ask questions answered from them, with sou
 **Live demo:** <https://docproof-ai.vercel.app>. Open the HR Policies project and ask a question.
 Visitors get a few questions a day, because it runs on free model quotas.
 
-> **Status: work in progress.** On 27 December 2026 the saved HR prompt passed all 25 test
-> cases (50 of 50 answer points). Treat that as optimistic: search settings, prompt and grader
-> were tuned against these same cases, on one small document set.
+> **Status: work in progress.** On 27 December 2026 the HR prompt passed 27 of 30 test cases
+> (57 of 60 answer points, no invented facts) in a local run on version 2.0 of the HR documents.
+> Treat that as optimistic: search settings, prompt and grader were tuned against the cases
+> themselves, on one small document set.
 
 ## What works today
 
 - Separate projects (collections in the API), each with its own documents and instructions
 - No sign-up: visitors ask, read and browse the eval results. Only the admin creates projects,
-  uploads or deletes files, edits test cases, runs evals and saves instructions
+  uploads or deletes files, edits test cases, runs evals and saves instructions. The home page
+  explains this and offers an email to ask for access
 - Each browser sees its own question history; the admin sees everyone's
 - Open any uploaded file beside the chat; DOCX is shown as a preview
 - Click a citation such as [1] to open the document at that section, highlighted (DOCX and
   Markdown; a PDF opens at the cited page, without highlighting)
-- Sample questions on the HR demo, and a phone layout checked at 360 to 500px
+- Sample questions on the HR demo, a Back button on inner screens, and a compact phone layout
 - Upload PDF, DOCX, Markdown or text; each file shows its indexing status
 - Answers show which documents they cited and which were only searched
 - A public **Results** page per project, built from stored eval runs: score over time, kinds of
@@ -26,7 +28,8 @@ Visitors get a few questions a day, because it runs on free model quotas.
 - An **Evals** screen per project: see earlier runs and edit the test cases; the admin runs them
 - A changed project prompt can only be saved after its evals have run. It is
   refused if it passes fewer questions than the saved one, with a warning for smaller problems
-- Each project has a History panel with its own questions, tokens and cost
+- Each project has a History panel of its questions; each entry keeps its tokens, cost and
+  timings under **How this was answered**. Totals are on the Usage page
 - History and eval runs show the time spent on embedding, database search, reranking and the model
 - Search takes the 20 closest chunks, and Cohere Rerank picks the best 10 (optional)
 - Says it doesn't know when the documents don't cover a question
@@ -152,7 +155,8 @@ Each case has an `id` (keep it stable), a `type`, the `expected` behaviour, esse
 | Invented, citations | Flagged separately; either one fails the case |
 
 A new prompt is refused if it scores fewer points than the saved one or invents a fact
-where that one didn't. Each run records the models and chunking used.
+where that one didn't. Only runs on the same documents and test cases are compared; after either
+changes, there is a warning and nothing to block against. Each run records the models and chunking used.
 
 ```bash
 python -m scripts.run_eval --search-only              # embeddings and reranking only
@@ -162,8 +166,8 @@ python -m scripts.run_eval --prompt-file new.txt      # try a prompt before savi
 ```
 
 Reports go to `eval-results/`. Read a few answers there to check the grader, and repeat
-close results: model grading varies. A full run of 25 cases makes about 25 embedding, 25
-rerank and 50 model calls, which aren't counted in History. It waits at rate limits.
+close results: model grading varies. A full run of 30 cases makes about 30 embedding, 30
+rerank and 60 model calls, which aren't counted in History. It waits at rate limits.
 
 `sample-data/injection-test.md` holds hidden instructions. To test that they are ignored,
 upload it to a separate project named **Injection Test**.

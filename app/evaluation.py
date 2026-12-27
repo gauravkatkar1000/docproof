@@ -201,9 +201,12 @@ def compare(results: list[dict], baseline: list[dict] | None, is_saved: bool = F
 
 
 def baseline(run: dict, knowledge, evals) -> dict | None:
-    """The latest complete run of the prompt that is saved now."""
+    """The latest complete run of the saved prompt on the same documents and test questions.
+
+    Scores from other documents or questions say nothing about this prompt.
+    """
     collection = knowledge.get_collection(run["collection_id"])
-    return collection and evals.last_complete(run["collection_id"], collection["system_prompt"], run["id"])
+    return collection and evals.last_complete(run["collection_id"], collection["system_prompt"], run["id"], run.get("fingerprint"))
 
 
 # A finished run of every case; partial and search-only runs are never compared against
@@ -263,11 +266,11 @@ class EvalStore:
                 (collection_id, before_id, limit),
             ).fetchall()
 
-    def last_complete(self, collection_id: int, prompt: str, before_id: int) -> dict | None:
+    def last_complete(self, collection_id: int, prompt: str, before_id: int, seen: str | None = None) -> dict | None:
         return self._one(
             "SELECT * FROM eval_runs WHERE collection_id = %s AND system_prompt = %s AND id < %s "
-            "AND " + _COUNTED + " ORDER BY id DESC LIMIT 1",
-            collection_id, prompt, before_id,
+            "AND (%s::text IS NULL OR fingerprint = %s) AND " + _COUNTED + " ORDER BY id DESC LIMIT 1",
+            collection_id, prompt, before_id, seen, seen,
         )
 
 

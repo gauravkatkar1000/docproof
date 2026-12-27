@@ -27,13 +27,13 @@ def finish(run):
 
 def test_cases_come_from_the_file_until_edited(fakes):
     body = client.get("/collections/1/eval-cases").json()
-    assert body["source"] == "file" and len(body["cases"]) == 25
+    assert body["source"] == "file" and len(body["cases"]) == 30
     assert body["headings"] == [{"document": "a.docx", "heading": "H"}]
     saved = client.put("/collections/1/eval-cases", json={"cases": [CASE]}).json()
     assert saved["source"] == "project" and [c["id"] for c in saved["cases"]] == ["E01"]
     assert start().json()["total"] == 1  # runs use the edited cases
     reset = client.delete("/collections/1/eval-cases").json()
-    assert reset["source"] == "file" and len(reset["cases"]) == 25
+    assert reset["source"] == "file" and len(reset["cases"]) == 30
 
 
 def test_removing_every_case_is_not_the_same_as_reset(fakes):
@@ -100,7 +100,7 @@ def test_past_runs_are_listed_and_can_be_opened(fakes):
     first = finish(start(limit=2).json())
     half = start().json()
     listed = client.get("/collections/1/evals").json()
-    assert [(r["id"], r["done"], r["total"]) for r in listed] == [(half["id"], 0, 25), (first["id"], 2, 2)]
+    assert [(r["id"], r["done"], r["total"]) for r in listed] == [(half["id"], 0, 30), (first["id"], 2, 2)]
     assert listed[1]["points"] == 2 * listed[1]["passed"]
     assert client.get(f"/evals/{first['id']}").json()["system_prompt"] == "new"
     assert client.get("/evals/999").status_code == 404

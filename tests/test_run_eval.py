@@ -31,14 +31,14 @@ def test_search_only_asks_no_model_and_saves_a_report(runner, monkeypatch, capsy
     assert run_eval.main(["--search-only"]) == 0
     assert "Retrieval:" in capsys.readouterr().out
     report = json.loads(next(runner[2].glob("*.json")).read_text())
-    assert len(report["scores"]) == 25 and report["setup"]["reranker"] == "off"
+    assert len(report["scores"]) == 30 and report["setup"]["reranker"] == "off"
     run_eval.main(["--search-only"])
     assert "Worse than last time: none" in capsys.readouterr().out
 
 
 def test_full_run_stores_every_result(runner, capsys):
     assert run_eval.main([]) == 0
-    assert len(runner[1].runs[1]["results"]) == 25
+    assert len(runner[1].runs[1]["results"]) == 30
     assert "Verdict:" in capsys.readouterr().out
 
 

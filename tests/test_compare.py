@@ -41,7 +41,7 @@ def test_baseline_looks_only_at_earlier_runs():
             return {"system_prompt": "p"}
 
     class Evals:
-        def last_complete(self, i, prompt, before_id):
+        def last_complete(self, i, prompt, before_id, seen=None):
             return {"id": 3} if before_id > 3 else None
 
     assert baseline({"id": 3, "collection_id": 1}, Knowledge(), Evals()) is None

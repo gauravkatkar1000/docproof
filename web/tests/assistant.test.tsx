@@ -184,3 +184,15 @@ describe("memory rules", () => {
     expect(two).toMatchObject({ memory_rules: "Default memory rules!" });
   });
 });
+
+describe("back button", () => {
+  it.each([
+    ["project/1", "#"],
+    ["evals/1", "#project/1"],
+    ["usage", "#"],
+  ])("goes one step up from %s", async (route, target) => {
+    api();
+    await open(route);
+    await waitFor(() => expect(screen.getByRole("link", { name: "← Back" })).toHaveAttribute("href", target));
+  });
+});

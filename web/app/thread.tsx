@@ -35,7 +35,7 @@ export default function Thread({ turns, project, onPick, onOpen }: Props) {
     if (!project) return null;
     return (
       <div className="flex min-h-full flex-col items-center justify-center gap-2 text-center">
-        <h2 className="text-2xl font-semibold">Ask about {project.name}</h2>
+        <h2 className="text-xl font-semibold md:text-2xl">Ask about {project.name}</h2>
         <p className="text-sm text-muted">
           {project.documents
             ? "Answers come only from this project's documents, with sources."
