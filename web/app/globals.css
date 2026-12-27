@@ -93,9 +93,10 @@ summary {
     min-width: 44px;
   }
   summary {
-    padding-block: 0.75rem;
+    padding-block: 0.875rem;
   }
-  header a {
+  header a,
+  a.tap {
     display: inline-flex;
     align-items: center;
   }

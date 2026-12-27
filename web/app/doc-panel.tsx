@@ -17,10 +17,10 @@ export default function DocPanel({ doc, onClose }: { doc: OpenDoc; onClose: () =
     >
       <div className="flex items-center gap-3 border-b border-line px-3 py-2 text-sm">
         <h2 className="min-w-0 flex-1 truncate font-medium">{displayName(doc.name)}</h2>
-        <a href={src} target="_blank" rel="noopener" className="text-muted underline">
+        <a href={src} target="_blank" rel="noopener" className="tap text-muted underline">
           New tab
         </a>
-        <a href={`${url}?download=1`} className="text-muted underline">
+        <a href={`${url}?download=1`} className="tap text-muted underline">
           Download
         </a>
         <button type="button" onClick={onClose} aria-label="Close document" className="px-1 text-muted">
