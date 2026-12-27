@@ -96,7 +96,7 @@ describe("admin", () => {
     await open("project/1", true);
     await userEvent.click(await screen.findByRole("button", { name: /Instructions/ }));
     await userEvent.type(screen.getByRole("textbox", { name: "System prompt" }), "!");
-    await userEvent.click(screen.getByRole("button", { name: "Save to project" }));
+    await userEvent.click(screen.getByRole("button", { name: "Test and save" }));
     await userEvent.click(screen.getByRole("button", { name: "Run evals" }));
     await userEvent.click(await screen.findByRole("button", { name: "Save prompt" }));
     await waitFor(() => expect(server.keys()).toContain("PATCH /api/collections/1"));

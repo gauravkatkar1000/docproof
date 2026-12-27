@@ -9,8 +9,8 @@ from app.config import get_settings
 logger = logging.getLogger(__name__)
 
 URL = "https://api.cohere.com/v2/rerank"
-CANDIDATES = 10  # taken from vector search
-KEEP = 5  # sent to the model
+CANDIDATES = 20  # taken from vector search
+KEEP = 10  # sent to the model
 
 
 class Reranker:

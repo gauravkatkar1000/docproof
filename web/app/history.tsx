@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Markdown from "./markdown";
 import { apiFetch } from "./admin";
 import Sources from "./sources";
+import { describeTimings, Timings } from "./timings";
 import { Source, usd } from "./types";
 import { OpenDoc } from "./doc-panel";
 
@@ -22,6 +23,7 @@ type Item = {
   output_tokens: number;
   cost_usd: number;
   latency_ms: number;
+  timings?: Timings | null;
 };
 
 type Log = {
@@ -94,6 +96,9 @@ export default function History({ version, projectId, narrow, onOpen }: Props) {
                   {(item.latency_ms / 1000).toFixed(1)}s
                 </span>
               </summary>
+              {item.timings && describeTimings(item.timings) && (
+                <p className="mt-2 text-xs text-muted">Time: {describeTimings(item.timings)}</p>
+              )}
               <div className="mt-3">
                 {item.answer !== null ? (
                   <Markdown text={item.answer} />

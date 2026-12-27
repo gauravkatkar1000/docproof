@@ -11,7 +11,10 @@ import { fakeApi, project } from "./api";
 const run = (answered: boolean[], extra = {}) => ({
   id: 9,
   total: 2,
-  results: answered.map((passed, n) => ({ question: `q${n}`, passed, reason: passed ? "" : "wrong", found: true })),
+  results: answered.map((passed, n) => ({
+    question: `q${n}`, passed, reason: passed ? "" : "wrong", retrieval: 2,
+    score: passed ? 2 : 0, invented: false, citations_ok: true,
+  })),
   saved_prompt: null,
   newly_failing: [],
   verdict: null,
@@ -27,7 +30,7 @@ async function runEvals(final: object) {
   });
   const save = vi.fn();
   render(<EvalSave projectId={1} prompt="new" onSave={save} />);
-  await userEvent.click(screen.getByRole("button", { name: "Save to project" }));
+  await userEvent.click(screen.getByRole("button", { name: "Test and save" }));
   await userEvent.click(screen.getByRole("button", { name: "Run evals" }));
   return { api, save };
 }
@@ -36,7 +39,7 @@ describe("saving a prompt", () => {
   it("does nothing if the admin declines to run evals", async () => {
     const save = vi.fn();
     render(<EvalSave projectId={1} prompt="new" onSave={save} />);
-    await userEvent.click(screen.getByRole("button", { name: "Save to project" }));
+    await userEvent.click(screen.getByRole("button", { name: "Test and save" }));
     await userEvent.click(screen.getByRole("button", { name: "Don't update" }));
     expect(save).not.toHaveBeenCalled();
     expect(fetch).not.toHaveBeenCalled();
@@ -69,7 +72,7 @@ describe("saving a prompt", () => {
   it("explains why evals could not start", async () => {
     fakeApi({ "POST /api/collections/1/evals": { status: 400, body: { detail: "No test questions." } } });
     render(<EvalSave projectId={1} prompt="new" onSave={() => {}} />);
-    await userEvent.click(screen.getByRole("button", { name: "Save to project" }));
+    await userEvent.click(screen.getByRole("button", { name: "Test and save" }));
     await userEvent.click(screen.getByRole("button", { name: "Run evals" }));
     expect(await screen.findByText("No test questions.")).toBeInTheDocument();
   });
@@ -78,12 +81,12 @@ describe("saving a prompt", () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     fakeApi({
       "POST /api/collections/1/evals": { status: 201, body: run([]) },
-      "POST /api/evals/9/next": [{ status: 429 }, { body: run([true, true], { verdict: "ok" }) }],
+      "POST /api/evals/9/next": [{ status: 429, body: { detail: "Cohere rerank limit reached." } }, { body: run([true, true], { verdict: "ok" }) }],
     });
     render(<EvalSave projectId={1} prompt="new" onSave={() => {}} />);
-    fireEvent.click(screen.getByRole("button", { name: "Save to project" }));
+    fireEvent.click(screen.getByRole("button", { name: "Test and save" }));
     fireEvent.click(screen.getByRole("button", { name: "Run evals" }));
-    expect(await screen.findByText(/Waiting for the free model limit/)).toBeInTheDocument();
+    expect(await screen.findByText("Waiting: Cohere rerank limit reached.")).toBeInTheDocument();
     await act(() => vi.advanceTimersByTimeAsync(30_000));
     expect(await screen.findByText("Passed 2 of 2")).toBeInTheDocument();
   });
@@ -106,12 +109,12 @@ describe("instructions panel", () => {
 
   it("offers saving only to an admin with a change", () => {
     show();
-    expect(screen.getByRole("button", { name: "Save to project" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Test and save" })).toBeInTheDocument();
   });
 
   it.each([{ readOnly: true }, { value: "saved" }, { projectId: undefined }])("offers no saving with %j", (props) => {
     show(props);
-    expect(screen.queryByRole("button", { name: "Save to project" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Test and save" })).toBeNull();
   });
 
   it("can undo, and shows why saving failed", async () => {
@@ -185,5 +188,26 @@ describe("history", () => {
     expect(await screen.findByText("No questions yet.")).toBeInTheDocument();
     rerender(<History version={1} />);
     expect(await screen.findByText("Could not load the request history.")).toBeInTheDocument();
+  });
+});
+
+describe("refusal score", () => {
+  it("is shown on its own", async () => {
+    const final = run([true, false], { verdict: "warn", message: "m" });
+    final.results = final.results.map((r) => ({ ...r, type: "not-specified" }));
+    await runEvals(final);
+    expect(await screen.findByText("Didn't invent an answer: 1 of 2")).toBeInTheDocument();
+    expect(screen.getByText("✕ [not-specified] q1")).toBeInTheDocument();
+  });
+});
+
+describe("eval details", () => {
+  it("shows points, invented facts and citation problems", async () => {
+    const final = run([true, false], { verdict: "block", message: "m" });
+    final.results[1] = { ...final.results[1], invented: true, citations_ok: false, retrieval: 1 };
+    await runEvals(final);
+    expect(await screen.findByText(/Answers: 2 of 4 points · invented facts: 1 · citation problems: 1/)).toBeInTheDocument();
+    expect(screen.getByText("Retrieval: 3 of 4 points")).toBeInTheDocument();
+    expect(screen.getByText("Invented a fact. Citation problem. wrong")).toBeInTheDocument();
   });
 });

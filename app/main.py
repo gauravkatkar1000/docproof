@@ -25,6 +25,7 @@ from app.providers import (
     get_provider_factory,
 )
 from app.routes import collections, evals
+from app.timing import Timings
 from app.store import RequestStore, get_store
 
 logger = logging.getLogger(__name__)
@@ -91,6 +92,7 @@ class LoggedRequest(Usage):
     sources: list[Source] | None
     status_code: int
     latency_ms: int
+    timings: dict[str, int] | None = None  # None for requests saved before this existed
 
 
 class Totals(BaseModel):
@@ -197,23 +199,28 @@ def ask(
     if not admin:
         check_limits(limiter, client_id(http), settings)
     started = time.perf_counter()
+    timings = Timings()
     reply = Reply(text="", input_tokens=0, output_tokens=0)
     status, problem = 200, None
     try:
         prompt = request.question
         if collection:
-            vector = embedder.embed_query(request.question)
-            hits = knowledge.search(collection["id"], vector, limit=CANDIDATES)
+            with timings.step("embed"):
+                vector = embedder.embed_query(request.question)
+            with timings.step("search"):
+                hits = knowledge.search(collection["id"], vector, limit=CANDIDATES)
             if not hits:
                 raise HTTPException(400, "No document here is ready yet. Check their status.")
-            hits, reranked = reranker.rerank(request.question, hits)
+            with timings.step("rerank"):
+                hits, reranked = reranker.rerank(request.question, hits)
             not_searched = knowledge.unready(collection["id"])
             prompt = with_sources(request.question, hits)
             sources = [
                 Source(document_id=h.get("document_id"), document=h["document"], heading=h["heading"] or "", excerpt=h["content"][:300])
                 for h in hits
             ]
-        reply = provider.generate(prompt, system)
+        with timings.step("model"):
+            reply = provider.generate(prompt, system)
         if not reply.text:  # e.g. the reply was blocked
             status, problem = 502, "The model returned no answer."
     except RateLimited as error:
@@ -246,6 +253,7 @@ def ask(
                 "error": problem,
                 "status_code": status,
                 "latency_ms": round((time.perf_counter() - started) * 1000),
+                "timings": timings,
             }
         )
     except Exception:  # a broken log must not lose the user's answer

@@ -1,6 +1,7 @@
 """SQL for collections, documents and search."""
 import psycopg
 from psycopg.rows import dict_row
+from psycopg.types.json import Jsonb
 
 from app.config import get_settings
 
@@ -44,9 +45,23 @@ class KnowledgeStore:
         )
 
     def get_collection(self, collection_id: int) -> dict | None:
-        return self._one("SELECT id, name, system_prompt, "
+        return self._one("SELECT id, name, system_prompt, eval_cases, "
             "(SELECT count(*) FROM documents WHERE collection_id = c.id) AS documents "
             "FROM collections c WHERE id = %s",
+            collection_id,
+        )
+
+    def set_eval_cases(self, collection_id: int, cases: list[dict] | None) -> None:
+        self._one(
+            "UPDATE collections SET eval_cases = %s WHERE id = %s RETURNING id",
+            None if cases is None else Jsonb(cases), collection_id,
+        )
+
+    def headings(self, collection_id: int) -> list[dict]:
+        return self._all(
+            "SELECT d.path AS document, c.heading FROM chunks c JOIN documents d ON d.id = c.document_id "
+            "WHERE d.collection_id = %s AND c.heading <> '' "
+            "GROUP BY d.path, c.heading ORDER BY d.path, min(c.chunk_index)",
             collection_id,
         )
 

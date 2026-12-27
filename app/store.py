@@ -20,11 +20,11 @@ class RequestStore:
             conn.execute(
                 """
                 INSERT INTO requests (question, system_prompt, collection, collection_id, sources, answer, error, status_code, model,
-                    input_tokens, output_tokens, cost_usd, latency_ms)
+                    input_tokens, output_tokens, cost_usd, latency_ms, timings)
                 VALUES (%(question)s, %(system_prompt)s, %(collection)s, %(collection_id)s, %(sources)s, %(answer)s, %(error)s, %(status_code)s, %(model)s,
-                    %(input_tokens)s, %(output_tokens)s, %(cost_usd)s, %(latency_ms)s)
+                    %(input_tokens)s, %(output_tokens)s, %(cost_usd)s, %(latency_ms)s, %(timings)s)
                 """,
-                {**record, "sources": Jsonb(record["sources"])},
+                {**record, "sources": Jsonb(record["sources"]), "timings": Jsonb(record.get("timings"))},
             )
 
     def recent(self, limit: int, collection_id: int | None = None) -> tuple[dict, list[dict]]:

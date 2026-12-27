@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { apiFetch, forgetPassword, savedPassword, SIGNED_OUT, signIn } from "./admin";
 import Composer from "./composer";
 import DocPanel, { OpenDoc } from "./doc-panel";
+import Evals from "./evals";
 import History from "./history";
 import Projects from "./projects";
 import PromptDrawer from "./prompt-drawer";
@@ -46,6 +47,7 @@ export default function Assistant() {
   const [historyOpen, setHistoryOpen] = useState(false);
 
   const project = projects?.find((p) => `project/${p.id}` === route) ?? null;
+  const evalsFor = projects?.find((p) => `evals/${p.id}` === route) ?? null;
   const chatting = route === "general" || project !== null;
   // A document belongs to the project it was opened from
   const openDoc = opened?.route === route && project ? opened : null;
@@ -165,6 +167,14 @@ export default function Assistant() {
           {route ? "← Projects" : "Docs Assistant"}
         </a>
         {chatting && <h1 className="min-w-0 truncate text-muted">{project?.name ?? "General chat"}</h1>}
+        {evalsFor && (
+          <h1 className="min-w-0 truncate text-muted">
+            <a href={`#project/${evalsFor.id}`} className="underline">
+              {evalsFor.name}
+            </a>{" "}
+            · Evals
+          </h1>
+        )}
         <div className="ml-auto flex gap-2 text-sm">
           {project && (
             <button
@@ -188,6 +198,11 @@ export default function Assistant() {
             >
               History
             </button>
+          )}
+          {admin && project && (
+            <a href={`#evals/${project.id}`} className="rounded-lg border border-line px-3 py-1">
+              Evals
+            </a>
           )}
           {admin && (
             <a href="#usage" className={`rounded-lg border border-line px-3 py-1 ${route === "usage" ? "bg-accent text-white" : ""}`}>
@@ -233,6 +248,8 @@ export default function Assistant() {
               <div className="mx-auto h-full max-w-3xl px-4 py-6">
                 <Thread turns={thread} project={project} onPick={send} onOpen={open} />
               </div>
+            ) : evalsFor && admin ? (
+              <Evals key={evalsFor.id} project={evalsFor} catalog={catalog} onSaved={loadProjects} />
             ) : route === "usage" && admin ? (
               <div className="mx-auto max-w-3xl px-4 py-6">
                 <History version={version} />

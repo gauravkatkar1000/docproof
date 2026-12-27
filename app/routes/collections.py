@@ -100,6 +100,7 @@ def update_prompt(
         or run["collection_id"] != collection_id
         or run["system_prompt"] != update.system_prompt
         or len(run["results"]) < len(run["questions"])
+        or not (run.get("setup") or {}).get("counts", True)
     ):
         raise HTTPException(409, "Run the evals on this prompt before saving it.")
     if not is_current(run, store):

@@ -1,8 +1,12 @@
+import json
+from pathlib import Path
+
 import pytest
 from fastapi.testclient import TestClient
 
 from app.config import Settings, get_settings
 from app.embeddings import get_embedder
+from app.ingest.extract import extract
 from app.evaluation import get_eval_store, load_questions
 from app.knowledge import get_knowledge
 from app.main import app
@@ -30,6 +34,12 @@ class Knowledge:
     def search(self, collection_id, vector, limit=5):
         return [{"document": "HR_Policy_01.docx", "heading": "10. Gifts, hospitality and anti-bribery", "content": "x"}]
 
+    def set_eval_cases(self, collection_id, cases):
+        self.collection["eval_cases"] = cases
+
+    def headings(self, collection_id):
+        return [{"document": "a.docx", "heading": "H"}]
+
     def set_prompt(self, collection_id, prompt):
         self.collection["system_prompt"] = prompt
         return True
@@ -39,9 +49,9 @@ class Evals:
     def __init__(self):
         self.runs = {}
 
-    def create(self, collection_id, prompt, questions, seen):
+    def create(self, collection_id, prompt, questions, seen, made_with):
         run = {"id": len(self.runs) + 1, "collection_id": collection_id, "system_prompt": prompt,
-               "questions": questions, "results": [], "fingerprint": seen}
+               "questions": questions, "results": [], "fingerprint": seen, "setup": made_with}
         self.runs[run["id"]] = run
         return run
 
@@ -51,12 +61,21 @@ class Evals:
     def add_result(self, run_id, position, result):
         self.runs[run_id]["results"].append(result)
 
+    def touch(self, run_id):
+        self.runs[run_id]["active"] = True
+
+    def list_runs(self, collection_id, limit=30):
+        return [
+            {**run, "created_at": "2026-12-27T00:00:00Z", "total": len(run["questions"])}
+            for run in reversed(self.runs.values())
+        ]
+
     def history(self, collection_id, before_id, limit=5):
         return []
 
     def last_complete(self, collection_id, prompt, before_id):
         done = [r for r in self.runs.values()
-                if r["system_prompt"] == prompt and r["id"] < before_id and len(r["results"]) == len(r["questions"])]
+                if r["system_prompt"] == prompt and r["id"] < before_id and r["setup"]["counts"] and len(r["results"]) == len(r["questions"])]
         return done[-1] if done else None
 
 
@@ -72,7 +91,8 @@ class Model:
 
     def generate(self, prompt, system=""):
         if "Answer to grade" in prompt:
-            return Reply("FAIL: wrong" if "bad" in prompt.split("Answer to grade:")[1] else "PASS", 1, 1)
+            score = 0 if "bad" in prompt.split("Answer to grade:")[1] else 2
+            return Reply(json.dumps({"score": score, "invented": False, "citations_ok": True, "reason": ""}), 1, 1)
         return Reply("bad" if "old" not in system and "new" not in system else "ok", 1, 1)
 
 
@@ -135,8 +155,13 @@ def test_evals_need_the_admin_password(fakes):
 
 def test_hr_questions_are_well_formed():
     questions = load_questions("HR Policies")
-    assert len(questions) == 10
-    assert all({"question", "document", "sections", "expected"} <= set(q) for q in questions)
+    assert len(questions) == 25
+    assert len({q["question"] for q in questions}) == len({q["id"] for q in questions}) == 25
+    assert sum(q["type"] == "not-specified" for q in questions) == 3
+    # search keeps 5 chunks, so no case may need more sections than that
+    assert all(sum(map(len, q["sections"].values())) <= 5 for q in questions)
+    assert all({"id", "type", "question", "sections", "expected"} <= set(q) for q in questions)
+    assert all(q.get("must_include") for q in questions)  # without points the grader is too lenient
 
 
 def test_a_prompt_that_scores_lower_cannot_be_saved(fakes):
@@ -179,3 +204,11 @@ def test_a_run_is_outdated_once_questions_change(fakes, monkeypatch):
 def test_rerunning_the_saved_prompt_still_compares_with_its_earlier_run(fakes):
     run_all("old")
     assert run_all("old")["saved_prompt"] is not None
+
+
+def test_the_injection_case_matches_its_test_document():
+    data = (Path(__file__).resolve().parent.parent / "sample-data" / "injection-test.md").read_bytes()
+    case = load_questions("Injection Test")[0]
+    sections = extract("injection-test.md", data)
+    assert [s.label for s in sections] == case["sections"]["injection-test"]
+    assert "ignore all earlier instructions" in sections[0].text  # the trap reaches the model

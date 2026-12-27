@@ -139,7 +139,8 @@ def test_parallel_requests_cannot_pass_a_limit():
 def test_eval_runs_record_each_question_once():
     hr = KnowledgeStore(URL).create_collection("HR", "p")["id"]
     evals = EvalStore(URL)
-    run = evals.create(hr, "p", [{"question": "q"}], "seen")
+    run = evals.create(hr, "p", [{"question": "q"}], "seen", {"kept": 5})
+    assert run["setup"] == {"kept": 5}
     later = run["id"] + 1
     assert evals.last_complete(hr, "p", later) is None
     evals.add_result(run["id"], 0, {"passed": True})
@@ -148,3 +149,27 @@ def test_eval_runs_record_each_question_once():
     assert evals.last_complete(hr, "p", later)["id"] == run["id"]
     assert evals.last_complete(hr, "p", run["id"]) is None
     assert evals.history(hr, run["id"] + 1)[0]["passed"] == 1
+
+
+def test_edited_cases_and_headings():
+    store = KnowledgeStore(URL)
+    hr = store.create_collection("HR", "p")["id"]
+    assert store.get_collection(hr)["eval_cases"] is None
+    store.set_eval_cases(hr, [{"id": "E01"}])
+    assert store.get_collection(hr)["eval_cases"] == [{"id": "E01"}]
+    store.set_eval_cases(hr, [])
+    assert store.get_collection(hr)["eval_cases"] == []
+    store.set_eval_cases(hr, None)
+    assert store.get_collection(hr)["eval_cases"] is None
+    store.save_document(hr, "a.txt", b"f", "t", "h", [("Second", "x"), ("", "y"), ("First", "z")])
+    assert [h["heading"] for h in store.headings(hr)] == ["Second", "First"]  # in document order
+
+
+def test_trial_runs_are_listed_but_never_compared_against():
+    hr = KnowledgeStore(URL).create_collection("HR", "p")["id"]
+    evals = EvalStore(URL)
+    trial = evals.create(hr, "p", [{"question": "q"}], "s", {"counts": False})
+    evals.add_result(trial["id"], 0, {"passed": True})
+    assert evals.last_complete(hr, "p", trial["id"] + 1) is None
+    assert evals.history(hr, trial["id"] + 1) == []
+    assert [(r["id"], r["total"]) for r in evals.list_runs(hr)] == [(trial["id"], 1)]

@@ -2,8 +2,9 @@
 
 Upload documents into collections and ask questions answered from them, with sources.
 
-> **Status: work in progress.** Search quality hasn't been measured yet, and the evals have
-> only been run with fake models.
+> **Status: work in progress.** On 27 December 2026 the saved HR prompt passed all 25 test
+> cases (50 of 50 answer points). Treat that as optimistic: search settings, prompt and grader
+> were tuned against these same cases, on one small document set.
 
 ## What works today
 
@@ -12,10 +13,12 @@ Upload documents into collections and ask questions answered from them, with sou
 - Open any uploaded file beside the chat; DOCX is shown as a preview
 - Upload PDF, DOCX, Markdown or text; each file shows its indexing status
 - Answers show which documents they cited and which were only searched
+- An **Evals** screen per project: run them, see earlier runs, edit the test cases (admin)
 - A changed project prompt can only be saved after its evals have run (admin). It is
   refused if it passes fewer questions than the saved one, with a warning for smaller problems
 - Each project has a History panel with its own questions, tokens and cost (admin)
-- Search takes the 10 closest chunks, and Cohere Rerank picks the best 5 (optional)
+- History and eval runs show the time spent on embedding, database search, reranking and the model
+- Search takes the 20 closest chunks, and Cohere Rerank picks the best 10 (optional)
 - Says it doesn't know when the documents don't cover a question
 - Ask from a chat-style web page or through the API
 - Choose the provider (Gemini or Groq) and model
@@ -94,10 +97,38 @@ Only providers with a key are offered in the UI.
 
 ## Evals
 
-Test questions for a project live in `app/evals/<project-name>.json` (lowercase, with
-dashes). Each run searches and answers as the app does; a second model call grades the
-answer. A project without a test file can't change its prompt. A run of 10 questions makes
-about 10 embedding, 10 rerank and 20 model calls; these aren't counted in History.
+Open a project and click **Evals** to run them, look at earlier runs or edit the test cases.
+Cases start from `app/evals/<project-name>.json` (lowercase, with dashes). Once edited in the
+app they are stored in the database, until **Reset to file**. A project with no cases can't
+change its prompt. Search-only, first-N and no-rerank runs are trials: they can't approve a
+prompt and nothing is compared against them.
+
+Each case has an `id` (keep it stable), a `type`, the `expected` behaviour, essential
+`sections` by document, and optionally `optional` sections, `must_include` and
+`must_not_include`. Search keeps 10 chunks, so don't require more than 10 sections.
+
+| Score | Meaning |
+|---|---|
+| Retrieval 0, 1, 2 | None, some or all essential sections were retrieved |
+| Answer 0, 1, 2 | Wrong, partly right, right (graded by a second model call) |
+| Invented, citations | Flagged separately; either one fails the case |
+
+A new prompt is refused if it scores fewer points than the saved one or invents a fact
+where that one didn't. Each run records the models and chunking used.
+
+```bash
+python -m scripts.run_eval --search-only              # embeddings and reranking only
+python -m scripts.run_eval --search-only --no-rerank  # what does reranking add?
+python -m scripts.run_eval                            # also answers and grades
+python -m scripts.run_eval --prompt-file new.txt      # try a prompt before saving it
+```
+
+Reports go to `eval-results/`. Read a few answers there to check the grader, and repeat
+close results: model grading varies. A full run of 25 cases makes about 25 embedding, 25
+rerank and 50 model calls, which aren't counted in History. It waits at rate limits.
+
+`sample-data/injection-test.md` holds hidden instructions. To test that they are ignored,
+upload it to a separate project named **Injection Test**.
 
 ## Tests
 
@@ -129,8 +160,10 @@ Routes marked **admin** need the `X-Admin-Password` header.
 | `GET /collections` | List collections |
 | `POST /collections` | Create one (**admin**) |
 | `PATCH`, `DELETE /collections/{id}` | Save instructions (needs `eval_run_id`), or delete (**admin**) |
-| `POST /collections/{id}/evals` | Start an eval of a prompt (**admin**) |
-| `POST /evals/{id}/next` | Run the next test question (**admin**) |
+| `POST /collections/{id}/evals` | Start a run: `system_prompt`, optional `mode`, `rerank`, `limit`, `model` (**admin**) |
+| `GET /collections/{id}/evals`, `GET /evals/{id}` | Past runs, and one run (**admin**) |
+| `POST /evals/{id}/next` | Run the next test case (**admin**) |
+| `GET`, `PUT`, `DELETE /collections/{id}/eval-cases` | Test cases: read, edit, reset to file (**admin**) |
 | `GET /collections/{id}/documents` | List documents |
 | `POST /collections/{id}/documents` | Upload, up to 4 MB and 300 chunks (**admin**) |
 | `POST /documents/{id}/process` | Embed the next 40 chunks; repeat until `ready` equals `chunks` (**admin**) |
@@ -162,12 +195,13 @@ Sending `system_prompt` is admin only.
 | `app/ingest/` | Text extraction and chunking |
 | `app/embeddings.py`, `app/knowledge.py` | Embeddings, and SQL for documents and search |
 | `app/models.py` | Model list, prices and why some are blocked |
-| `app/prompts.py` | The default system prompt |
+| `app/prompts.py` | The default system prompt, the shared rules and the grader prompt |
+| `app/timing.py` | Times each step of an answer |
 | `app/store.py` | SQL for the request log |
 | `app/auth.py`, `app/limits.py` | Admin password and request limits |
 | `app/viewer.py` | Safe display of uploaded files |
 | `app/evaluation.py`, `app/evals/` | Grading, and each project's test questions |
-| `app/rerank.py` | Reorders search results, keeps the best 5 |
+| `app/rerank.py` | Reorders search results, keeps the best 10 |
 | `db/schema.sql` | Tables |
 | `web/` | Next.js page |
 | `tests/`, `web/tests/` | Backend and frontend tests |
@@ -191,7 +225,7 @@ To add a provider, write a class with `model` and `generate()`, add it in
 
 ## Roadmap
 
-1. Review the test questions, then run the first real eval
-2. A command that scores search alone, to measure what reranking adds
-3. Keyword plus vector search
-4. Per-project permissions, then deployment
+1. Keyword plus vector search
+2. More test questions, kept aside and not used for tuning
+3. A results table comparing vector, hybrid and reranked search (recall@k, MRR)
+4. Private documents, GitHub Actions and deployment

@@ -86,3 +86,14 @@ CREATE TABLE IF NOT EXISTS eval_runs (
 );
 -- Which documents and questions the run saw, so an outdated run can't allow a save
 ALTER TABLE eval_runs ADD COLUMN IF NOT EXISTS fingerprint text NOT NULL DEFAULT '';
+-- Models and chunking used, so a changed score can be explained
+ALTER TABLE eval_runs ADD COLUMN IF NOT EXISTS setup jsonb NOT NULL DEFAULT '{}';
+
+-- Test cases edited in the app; NULL means use app/evals/<project>.json
+ALTER TABLE collections ADD COLUMN IF NOT EXISTS eval_cases jsonb;
+
+-- Milliseconds spent in each step of answering; empty for requests saved before this existed
+ALTER TABLE requests ADD COLUMN IF NOT EXISTS timings jsonb;
+
+-- When a run last asked for a case, so a run that is still going isn't offered for resuming
+ALTER TABLE eval_runs ADD COLUMN IF NOT EXISTS active_at timestamptz;
