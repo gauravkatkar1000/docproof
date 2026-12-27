@@ -10,7 +10,7 @@ from pydantic import BaseModel, StringConstraints
 
 from app.auth import is_admin
 from app.config import ProviderName, Settings, get_settings
-from app.conversation import MAX_FOLLOWUPS, earlier, search_text
+from app.conversation import MAX_FOLLOWUPS, MEMORY_RULES, earlier, search_text
 from app.embeddings import GeminiEmbedder, get_embedder
 from app.knowledge import KnowledgeStore, get_knowledge
 from app.limits import Caps, Limiter, client_id, get_limiter, visitor_id
@@ -210,6 +210,8 @@ def ask(
         turns = store.session_turns(request.session_id, collection["id"])
         if len(turns) > MAX_FOLLOWUPS:  # before the limits, so it costs the visitor nothing
             raise HTTPException(409, f"This chat has used its {MAX_FOLLOWUPS} follow-up questions. Start a new chat.")
+    if turns:
+        system = f"{system}\n\n{MEMORY_RULES}"
     if not admin:
         check_limits(limiter, client_id(http), settings)
     started = time.perf_counter()

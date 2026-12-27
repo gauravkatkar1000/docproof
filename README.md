@@ -30,7 +30,8 @@ Visitors get a few questions a day, because it runs on free model quotas.
 - History and eval runs show the time spent on embedding, database search, reranking and the model
 - Search takes the 20 closest chunks, and Cohere Rerank picks the best 10 (optional)
 - Says it doesn't know when the documents don't cover a question
-- Follow-up questions: a chat remembers its earlier turns, for up to 3 follow-ups
+- Follow-up questions: a chat remembers its earlier turns, for up to 3 follow-ups, and quotes
+  what was said earlier when asked (policy facts still come only from the documents)
 - First-time visitors agree that their questions are saved before they can ask
 - Ask from a chat-style web page or through the API
 - Choose the model. Groq support is in the code but switched off (`GROQ_ENABLED`): its free

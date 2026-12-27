@@ -1,8 +1,8 @@
 """Follow-up questions: earlier turns go to the model, up to a limit."""
 from uuid import uuid4
 
-from app.conversation import earlier, search_text
-from tests.test_ask import client, store, use_fake_model
+from app.conversation import MEMORY_RULES, earlier, search_text
+from tests.test_ask import client, store, systems, use_fake_model
 
 SESSION = str(uuid4())
 
@@ -39,3 +39,11 @@ def test_history_is_context_without_its_old_citation_numbers():
     assert "Sick leave?" in text and "[1" not in text and len(text) < 1800
     assert earlier([]) == ""
     assert search_text("And then?", turns) == "Sick leave?\nAnd then?"
+
+
+def test_memory_rules_apply_to_followups_only():
+    use_fake_model(reply="ok")
+    session = str(uuid4())
+    ask("I am a developer", session)
+    ask("What is my job?", session)
+    assert MEMORY_RULES not in systems[0] and systems[1].endswith(MEMORY_RULES)
