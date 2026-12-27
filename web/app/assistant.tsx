@@ -131,8 +131,22 @@ export default function Assistant() {
     }
   }
 
-  async function send(question: string) {
-    if (loading || !consented || chatFull) return;
+  // A sample clicked before agreeing waits for the checkbox, then sends itself
+  const [waiting, setWaiting] = useState<{ route: string; question: string } | null>(null);
+
+  function pickSample(question: string) {
+    if (consented) return send(question);
+    setWaiting({ route, question });
+  }
+
+  function agreed() {
+    setConsented(true);
+    setWaiting(null);
+    if (waiting?.route === route) send(waiting.question, true);
+  }
+
+  async function send(question: string, justAgreed = false) {
+    if (loading || !(consented || justAgreed) || chatFull) return;
     const session = sessions[route] ?? crypto.randomUUID();
     setSessions((all) => ({ ...all, [route]: session }));
     const key = route; // the answer belongs here even if the screen changes
@@ -288,7 +302,7 @@ export default function Assistant() {
           <main className="min-h-0 flex-1 overflow-y-auto">
             {chatting ? (
               <div className="mx-auto h-full max-w-3xl px-4 py-6">
-                <Thread turns={thread} project={project} onPick={send} onOpen={open} />
+                <Thread turns={thread} project={project} onPick={pickSample} onOpen={open} />
               </div>
             ) : evalsFor ? (
               <Evals
@@ -318,7 +332,9 @@ export default function Assistant() {
           {/* Hidden rather than removed, so a half-typed question survives */}
           <footer className={chatting ? "" : "hidden"}>
             <div className="mx-auto max-w-3xl px-4 pb-4">
-              {consented === false && <Consent onAgree={() => setConsented(true)} />}
+              {consented === false && (
+                <Consent onAgree={agreed} waiting={waiting?.route === route ? waiting.question : undefined} />
+              )}
               {chatFull ? (
                 <ChatFull onNewChat={newChat} />
               ) : (

@@ -172,3 +172,17 @@ describe("consent and follow-ups", () => {
     expect(sessions()[2]).not.toBe(sessions()[0]);
   });
 });
+
+describe("sample questions", () => {
+  const hr = { ...project, name: "HR Policies", demo: true };
+
+  it("sends a clicked sample once the box is ticked", async () => {
+    localStorage.removeItem("consent");
+    const server = api({ "GET /api/collections": { body: [hr] } });
+    await open("project/1");
+    await userEvent.click(await screen.findByRole("button", { name: /Mujhe agle hafte/ }));
+    expect(server.calls.some((c) => c.key === "POST /api/ask")).toBe(false);
+    await userEvent.click(screen.getByRole("checkbox", { name: /Tick this box to send/ }));
+    await waitFor(() => expect(server.keys()).toContain("POST /api/ask"));
+  });
+});

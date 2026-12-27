@@ -2,7 +2,9 @@
 
 export const CONSENT_KEY = "consent";
 
-export default function Consent({ onAgree }: { onAgree: () => void }) {
+type Props = { onAgree: () => void; waiting?: string };
+
+export default function Consent({ onAgree, waiting }: Props) {
   return (
     <label className="mb-2 flex gap-2 rounded-xl border border-amber-600/50 bg-surface p-3 text-sm">
       <input
@@ -13,6 +15,7 @@ export default function Consent({ onAgree }: { onAgree: () => void }) {
         }}
       />
       <span>
+        {waiting && <strong className="block">Tick this box to send: &ldquo;{waiting}&rdquo;</strong>}
         I understand my questions and answers are saved, can be read by the site owner, and are sent to
         AI providers (Google, Groq, Cohere). I won&apos;t enter personal or confidential information.
       </span>
