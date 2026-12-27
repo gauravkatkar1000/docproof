@@ -13,7 +13,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Docs Assistant",
+  title: "DocProof",
   description: "Ask questions about your document collections",
 };
 

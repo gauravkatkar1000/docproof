@@ -1,4 +1,4 @@
-# Docs Assistant
+# DocProof
 
 Upload documents into collections and ask questions answered from them, with sources.
 
@@ -74,8 +74,8 @@ Run `init_db` again after pulling changes to `db/schema.sql`. The API's own docs
 To run the API in Docker instead:
 
 ```bash
-docker build -t docs-assistant .
-docker run --rm --env-file .env -p 8000:8000 docs-assistant
+docker build -t docproof .
+docker run --rm --env-file .env -p 8000:8000 docproof
 ```
 
 ## Settings

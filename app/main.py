@@ -30,7 +30,7 @@ from app.store import RequestStore, get_store
 
 logger = logging.getLogger(__name__)
 
-app = FastAPI(title="FastAPI Docs Assistant")
+app = FastAPI(title="DocProof")
 app.include_router(collections.router)
 app.include_router(evals.router)
 

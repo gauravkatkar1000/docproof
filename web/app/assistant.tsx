@@ -164,7 +164,7 @@ export default function Assistant() {
     <div className="flex h-dvh flex-col">
       <header className="flex items-center gap-3 border-b border-line px-4 py-3">
         <a href="#" className="font-semibold">
-          {route ? "← Projects" : "Docs Assistant"}
+          {route ? "← Projects" : "DocProof"}
         </a>
         {chatting && <h1 className="min-w-0 truncate text-muted">{project?.name ?? "General chat"}</h1>}
         {evalsFor && (
