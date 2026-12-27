@@ -266,18 +266,6 @@ export default function Assistant() {
               Usage
             </a>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              if (!admin) return setSigningIn(true);
-              forgetPassword();
-              setAdmin(false);
-              setEdits({});
-            }}
-            className="rounded-lg border border-line px-3 py-1"
-          >
-            {admin ? "Sign out" : "Admin"}
-          </button>
         </div>
       </header>
 
@@ -392,6 +380,21 @@ export default function Assistant() {
             </div>
           </aside>
         )}
+      </div>
+
+      <div className="flex justify-end border-t border-line px-4 py-1 text-xs">
+      <button
+        type="button"
+        onClick={() => {
+          if (!admin) return setSigningIn(true);
+          forgetPassword();
+          setAdmin(false);
+          setEdits({});
+        }}
+        className="rounded-lg px-3 py-1 text-muted underline"
+      >
+        {admin ? "Sign out" : "Admin"}
+      </button>
       </div>
 
       <SignIn
