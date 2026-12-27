@@ -79,3 +79,24 @@ summary {
 .markdown pre code { background: none; padding: 0; }
 .markdown table { display: block; overflow-x: auto; border-collapse: collapse; }
 .markdown th, .markdown td { border: 1px solid var(--line); padding: 0.35rem 0.6rem; }
+
+/* Fingers need about 44px. Citation numbers stay the size of the text around them. */
+@media (max-width: 767px), (pointer: coarse) {
+  button:not(.cite),
+  select,
+  input:not([type="checkbox"], [type="radio"], [type="file"]),
+  header a,
+  a.tap {
+    min-height: 44px;
+  }
+  button:not(.cite) {
+    min-width: 44px;
+  }
+  summary {
+    padding-block: 0.75rem;
+  }
+  header a {
+    display: inline-flex;
+    align-items: center;
+  }
+}
