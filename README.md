@@ -5,11 +5,10 @@ Upload documents into collections and ask questions answered from them, with sou
 **Live demo:** <https://docproof-ai.vercel.app>. Open the HR Policies project and ask a question.
 Visitors get a few questions a day, because it runs on free model quotas.
 
-> **Status: work in progress.** The latest full eval run on the live site (27 December 2026)
-> passed 27 of 30 test cases: 57 of 60 answer points, 1 invented fact and 1 citation problem.
-> The HR instructions have been edited since and not yet re-evaluated. Treat the score as
-> optimistic: search settings, prompt and grader were tuned against the cases themselves, on one
-> small document set.
+> **Status: work in progress.** The latest full eval run on the live site (27 December 2026,
+> 3.1 Flash-Lite) passed 29 of 30 test cases: 59 of 60 answer points, no invented facts and no
+> citation problems. Treat the score as optimistic: search settings, prompt and grader were
+> tuned against the cases themselves, on one small document set.
 
 ## What works today
 
@@ -21,6 +20,7 @@ Visitors get a few questions a day, because it runs on free model quotas.
 - Open any uploaded file beside the chat; DOCX is shown as a preview
 - Click a citation such as [1] to open the document at that section, highlighted (DOCX and
   Markdown; a PDF opens at the cited page, without highlighting)
+- A short "How it works, and why" section on the home page, with scores read from stored runs
 - Sample questions on the HR demo, a Back button on inner screens, and a compact phone layout
 - Upload PDF, DOCX, Markdown or text; each file shows its indexing status
 - Answers show which documents they cited and which were only searched

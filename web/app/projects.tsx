@@ -3,6 +3,7 @@
 import { FormEvent, useState } from "react";
 import { apiFetch } from "./admin";
 import AdminAccess from "./admin-access";
+import HowItWorks from "./how-it-works";
 import Intro from "./intro";
 import { Collection, errorFrom } from "./types";
 
@@ -37,9 +38,11 @@ export default function Projects({ projects, canEdit, onCreated }: Props) {
     }
   }
 
+  const demo = projects?.find((p) => p.name === DEMO);
+
   return (
     <section className="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-10">
-      <Intro demo={projects?.find((p) => p.name === DEMO)} />
+      <Intro demo={demo} />
 
       <div>
         <h3 className="text-xl font-semibold">Projects</h3>
@@ -62,6 +65,8 @@ export default function Projects({ projects, canEdit, onCreated }: Props) {
           ))}
         </ul>
       )}
+
+      {demo && <HowItWorks demoId={demo.id} />}
 
       {canEdit && (
         <form onSubmit={create} className="flex gap-2">
