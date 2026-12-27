@@ -1,7 +1,7 @@
 """Groq speaks the OpenAI chat format, so plain HTTP is enough (no extra package)."""
 import httpx2
 
-from app.providers.base import ProviderError, RateLimited, Reply
+from app.providers.base import ProviderError, ProviderTimeout, RateLimited, Reply
 
 
 class GroqProvider:
@@ -17,11 +17,15 @@ class GroqProvider:
                 headers={"Authorization": f"Bearer {self.api_key}"},
                 json={"model": self.model, "messages": [{"role": "user", "content": prompt}]},
             )
+        except httpx2.TimeoutException as error:
+            raise ProviderTimeout(f"Groq timed out: {error!r}") from error
         except httpx2.HTTPError as error:
             raise ProviderError(f"Could not reach Groq: {error!r}") from error
 
         if response.status_code == 429:
             raise RateLimited("Groq 429: limit reached")
+        if response.status_code == 504:
+            raise ProviderTimeout("Groq 504: gateway timeout")
         if response.status_code != 200:
             raise ProviderError(f"Groq {response.status_code}: {response.text[:300]}")
 

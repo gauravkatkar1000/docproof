@@ -4,7 +4,7 @@ from fastapi.testclient import TestClient
 from app.config import Settings, get_settings
 from app.main import app, default_models
 from app.models import find_model
-from app.providers import ProviderError, RateLimited, Reply, get_provider_factory
+from app.providers import ProviderError, ProviderTimeout, RateLimited, Reply, get_provider_factory
 from app.store import get_store
 
 client = TestClient(app)
@@ -97,7 +97,7 @@ def test_rejects_bad_question(question):
     assert ask(question).status_code == 422
 
 
-@pytest.mark.parametrize("error, expected", [(RateLimited("slow"), 429), (ProviderError("boom"), 502)])
+@pytest.mark.parametrize("error, expected", [(RateLimited("slow"), 429), (ProviderError("boom"), 502), (ProviderTimeout("late"), 504)])
 def test_maps_provider_errors(error, expected):
     use_fake_model(error=error)
     assert ask().status_code == expected

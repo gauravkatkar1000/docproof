@@ -18,6 +18,10 @@ class RateLimited(ProviderError):
     """A free limit was hit. Separate, because retrying later or switching helps."""
 
 
+class ProviderTimeout(ProviderError):
+    """The provider didn't answer in time."""
+
+
 class Provider(Protocol):
     model: str
 

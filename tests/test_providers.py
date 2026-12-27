@@ -5,7 +5,7 @@ import httpx2
 import pytest
 from google.genai import errors
 
-from app.providers.base import ProviderError, RateLimited, Reply
+from app.providers.base import ProviderError, ProviderTimeout, RateLimited, Reply
 from app.providers.gemini import GeminiProvider
 from app.providers.groq import GroqProvider
 
@@ -39,10 +39,22 @@ def test_groq_reply():
     assert groq(200, body).generate("q") == Reply("Hi", 10, 7)
 
 
-@pytest.mark.parametrize("code, expected", [(429, RateLimited), (500, ProviderError)])
+@pytest.mark.parametrize("code, expected", [(429, RateLimited), (500, ProviderError), (504, ProviderTimeout)])
 def test_errors_are_translated(code, expected):
     error = errors.APIError(code, {"error": {"message": "boom"}})
     for provider in (gemini(error=error), groq(code, {"error": "boom"})):
         with pytest.raises(expected) as raised:
             provider.generate("q")
         assert type(raised.value) is expected
+
+
+def test_network_timeouts_are_translated():
+    error = httpx2.ReadTimeout("too slow")
+
+    def time_out(request):
+        raise error
+
+    client = httpx2.Client(transport=httpx2.MockTransport(time_out))
+    for provider in (gemini(error=error), GroqProvider("key", "model", client=client)):
+        with pytest.raises(ProviderTimeout):
+            provider.generate("q")

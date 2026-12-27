@@ -2,10 +2,10 @@
 from functools import lru_cache
 
 from app.config import ProviderName, Settings, get_settings
-from app.providers.base import Provider, ProviderError, RateLimited, Reply
+from app.providers.base import Provider, ProviderError, ProviderTimeout, RateLimited, Reply
 
 __all__ = [
-    "Provider", "ProviderError", "RateLimited", "Reply",
+    "Provider", "ProviderError", "ProviderTimeout", "RateLimited", "Reply",
     "available_providers", "get_provider", "get_provider_factory",
 ]
 

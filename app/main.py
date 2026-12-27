@@ -12,6 +12,7 @@ from app.models import MODELS, cost_usd, find_model
 from app.providers import (
     Provider,
     ProviderError,
+    ProviderTimeout,
     RateLimited,
     Reply,
     available_providers,
@@ -134,6 +135,9 @@ def ask(
     except RateLimited as error:
         logger.warning("%s", error)
         status, problem = 429, "Rate limit reached. Try again shortly."
+    except ProviderTimeout as error:  # before ProviderError, which would also match it
+        logger.warning("%s", error)
+        status, problem = 504, "The model took too long to answer."
     except ProviderError as error:
         # Log the detail for yourself; don't send it to the caller
         logger.warning("%s", error)
