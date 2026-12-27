@@ -1,7 +1,11 @@
 // What a first-time visitor reads: what this is, where to try it and who built it
 import { Collection } from "./types";
 
-const REPO = "https://github.com/gauravkatkar1000/docproof";
+const LINKS = [
+  ["GitHub", "https://github.com/gauravkatkar1000/docproof"],
+  ["LinkedIn", "https://linkedin.com/in/gauravkatkar1000"],
+  ["Portfolio", "https://gauravkatkar1000.vercel.app"],
+];
 const primary = "tap rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white";
 const secondary = "tap rounded-lg border border-line px-4 py-2 text-sm";
 
@@ -24,10 +28,15 @@ export default function Intro({ demo }: { demo?: Collection }) {
       )}
       <p className="text-xs text-muted">Next.js · FastAPI · Postgres with pgvector · Gemini · Cohere Rerank</p>
       <p className="text-xs text-muted">
-        Built by Gaurav Katkar ·{" "}
-        <a href={REPO} target="_blank" rel="noreferrer" className="tap underline">
-          GitHub
-        </a>
+        Built by Gaurav Katkar
+        {LINKS.map(([label, href]) => (
+          <span key={label}>
+            {" · "}
+            <a href={href} target="_blank" rel="noreferrer" className="tap underline">
+              {label}
+            </a>
+          </span>
+        ))}
       </p>
     </div>
   );

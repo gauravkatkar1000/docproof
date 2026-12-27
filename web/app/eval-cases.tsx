@@ -103,7 +103,7 @@ export default function EvalCases({ projectId, canEdit }: CasesProps) {
   const url = `/api/collections/${projectId}/eval-cases`;
   const [data, setData] = useState<Data | null>(null);
   const [editing, setEditing] = useState<{ index: number; draft: Case } | null>(null); // index -1 = new
-  const [removing, setRemoving] = useState<string | null>(null); // delete needs two clicks
+  const [removing, setRemoving] = useState<string | null>(null); // delete and reset need two clicks
   const [message, setMessage] = useState("");
 
   useEffect(() => {
@@ -240,8 +240,16 @@ export default function EvalCases({ projectId, canEdit }: CasesProps) {
           </button>
         )}
         {canEdit && data.source === "project" && (
-          <button type="button" onClick={() => send("DELETE")} className={button}>
-            Reset to file
+          <button
+            type="button"
+            onClick={() => {
+              // no case id is "reset", so this can't clash with a case's delete button
+              if (removing !== "reset") return setRemoving("reset");
+              send("DELETE");
+            }}
+            className={button}
+          >
+            {removing === "reset" ? "Discard edits?" : "Reset to file"}
           </button>
         )}
       </div>

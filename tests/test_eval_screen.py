@@ -2,6 +2,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
+from app.auth import is_admin
 from app.evaluation import load_questions
 from app.knowledge import get_knowledge
 from app.evaluation import get_eval_store
@@ -99,6 +100,10 @@ def test_bad_run_options(fakes, options, status):
 def test_past_runs_are_listed_and_can_be_opened(fakes):
     first = finish(start(limit=2).json())
     half = start().json()
+    fakes[1].runs[half["id"]]["active"] = False  # nobody is running it
+    app.dependency_overrides[is_admin] = lambda: False
+    assert [r["id"] for r in client.get("/collections/1/evals").json()] == [first["id"]]  # not the stopped one
+    app.dependency_overrides[is_admin] = lambda: True
     listed = client.get("/collections/1/evals").json()
     assert [(r["id"], r["done"], r["total"]) for r in listed] == [(half["id"], 0, 30), (first["id"], 2, 2)]
     assert listed[1]["points"] == 2 * listed[1]["passed"]

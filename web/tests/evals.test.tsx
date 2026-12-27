@@ -151,6 +151,7 @@ describe("test cases", () => {
     expect(api.calls).toHaveLength(1);
     await userEvent.click(screen.getByRole("button", { name: "Delete E01" }));
     await userEvent.click(await screen.findByRole("button", { name: "Reset to file" }));
+    await userEvent.click(screen.getByRole("button", { name: "Discard edits?" }));
     expect(await screen.findByText("Cash gift?")).toBeInTheDocument();
   });
 
@@ -230,5 +231,20 @@ describe("evals explained", () => {
     expect((await done)!.results).toHaveLength(1);
     expect(api.keys()).toHaveLength(2);
     vi.useRealTimers();
+  });
+});
+
+describe("reset to file", () => {
+  it("needs a second click", async () => {
+    const data = { source: "project", headings: [], cases: [] };
+    const api = fakeApi({
+      "GET /api/collections/1/eval-cases": { body: data },
+      "DELETE /api/collections/1/eval-cases": { body: { ...data, source: "file" } },
+    });
+    render(<EvalCases projectId={1} canEdit />);
+    await userEvent.click(await screen.findByRole("button", { name: "Reset to file" }));
+    expect(api.keys()).toHaveLength(1); // nothing sent yet
+    await userEvent.click(screen.getByRole("button", { name: "Discard edits?" }));
+    await waitFor(() => expect(api.keys()).toContain("DELETE /api/collections/1/eval-cases"));
   });
 });

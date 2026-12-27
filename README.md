@@ -31,6 +31,7 @@ Visitors get a few questions a day, because it runs on free model quotas.
   refused if it passes fewer questions than the saved one, with a warning for smaller problems
 - Each project has a History panel of its questions; each entry keeps its tokens, cost and
   timings under **How this was answered**. Totals are on the Usage page
+- Runs that stopped part way are listed for the admin only
 - Past eval runs open in a side panel, with green, red and grey bars for passed, failed and not
   run. Test cases explain what each one expects and how it is judged
 - When the model is busy or slow, the chat and the eval screens say so; eval runs retry by

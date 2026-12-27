@@ -7,7 +7,7 @@ from typing import Annotated, Callable, Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, StringConstraints
 
-from app.auth import require_admin
+from app.auth import require_admin, is_admin
 from app.config import ProviderName, Settings, get_settings
 from app.embeddings import GeminiEmbedder, get_embedder
 from app.evaluation import (
@@ -193,8 +193,9 @@ def reset_cases(collection_id: int, knowledge: Knowledge) -> CaseList:
 
 
 @router.get("/collections/{collection_id}/evals")
-def list_runs(collection_id: int, evals: Evals) -> list[RunSummary]:
-    return [
+def list_runs(collection_id: int, evals: Evals, admin: Annotated[bool, Depends(is_admin)]) -> list[RunSummary]:
+    """Visitors don't see runs that stopped part way: only the admin can resume them."""
+    runs = [
         RunSummary(
             id=run["id"], created_at=run["created_at"], total=run["total"], done=len(run["results"]),
             passed=sum(r["passed"] for r in run["results"]), points=sum(map(points, run["results"])),
@@ -203,6 +204,7 @@ def list_runs(collection_id: int, evals: Evals) -> list[RunSummary]:
         )
         for run in evals.list_runs(collection_id)
     ]
+    return [run for run in runs if admin or run.active or run.done >= run.total]
 
 
 class FullRun(Score):
