@@ -253,7 +253,18 @@ export default function Assistant() {
 
       <div className="flex min-h-0 flex-1">
         {project && (
-          <aside className={`w-64 shrink-0 border-r border-line bg-surface md:block ${filesOpen ? "" : "hidden"}`}>
+          /* On phones it covers the screen; beside the chat there would be no room left for it */
+          <aside
+            aria-label="Project files"
+            className={`${filesOpen ? "fixed inset-0 z-20 flex" : "hidden"} flex-col border-r border-line bg-surface md:static md:flex md:w-64 md:shrink-0`}
+          >
+            <div className="flex items-center justify-between border-b border-line px-3 py-2 md:hidden">
+              <h2 className="font-medium">Files</h2>
+              <button type="button" onClick={() => setFilesOpen(false)} aria-label="Close files" className="px-3 py-2 text-lg">
+                ✕
+              </button>
+            </div>
+            <div className="min-h-0 flex-1">
             {/* key: start fresh when switching projects */}
             <Sidebar
               key={project.id}
@@ -269,6 +280,7 @@ export default function Assistant() {
             >
               {project.demo && <CopyButton key={project.id} projectId={project.id} onCopied={copied} />}
             </Sidebar>
+            </div>
           </aside>
         )}
 
