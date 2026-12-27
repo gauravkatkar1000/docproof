@@ -4,11 +4,16 @@ from datetime import datetime
 from collections.abc import Callable
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from pydantic import BaseModel, StringConstraints
 
+from app.auth import is_admin, require_admin
 from app.config import ProviderName, Settings, get_settings
+from app.embeddings import GeminiEmbedder, get_embedder
+from app.knowledge import KnowledgeStore, get_knowledge
+from app.limits import Caps, Limiter, client_id, get_limiter
 from app.models import MODELS, cost_usd, find_model
+from app.prompts import DEFAULT_SYSTEM_PROMPT, GROUNDING_RULES, with_sources
 from app.providers import (
     Provider,
     ProviderError,
@@ -18,11 +23,13 @@ from app.providers import (
     available_providers,
     get_provider_factory,
 )
+from app.routes import collections
 from app.store import RequestStore, get_store
 
 logger = logging.getLogger(__name__)
 
 app = FastAPI(title="FastAPI Docs Assistant")
+app.include_router(collections.router)
 
 
 class AskRequest(BaseModel):
@@ -30,6 +37,9 @@ class AskRequest(BaseModel):
     question: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
     provider: ProviderName | None = None  # empty means the default from settings
     model: str | None = None  # empty means that provider's default
+    collection_id: int | None = None  # answer from these documents; empty means none
+    # Left out means the default prompt; "" means send no system prompt
+    system_prompt: Annotated[str, StringConstraints(strip_whitespace=True, max_length=4000)] | None = None
 
 
 class ModelOption(BaseModel):
@@ -44,6 +54,7 @@ class ProviderList(BaseModel):
     available: list[ProviderName]
     default_models: dict[ProviderName, str]
     models: list[ModelOption]
+    default_system_prompt: str
 
 
 class Usage(BaseModel):
@@ -53,8 +64,16 @@ class Usage(BaseModel):
     cost_usd: float
 
 
+class Source(BaseModel):
+    document_id: int | None = None  # for the link; missing on older requests
+    document: str
+    heading: str
+    excerpt: str
+
+
 class AskResponse(Usage):
     answer: str
+    sources: list[Source] = []
 
 
 class LoggedRequest(Usage):
@@ -63,6 +82,9 @@ class LoggedRequest(Usage):
     question: str
     answer: str | None
     error: str | None
+    system_prompt: str | None  # None for requests saved before this existed
+    collection: str | None
+    sources: list[Source] | None
     status_code: int
     latency_ms: int
 
@@ -98,12 +120,30 @@ def list_providers(settings: Annotated[Settings, Depends(get_settings)]) -> Prov
         default=settings.default_llm_provider,
         available=available,
         default_models=default_models(settings),
+        default_system_prompt=DEFAULT_SYSTEM_PROMPT,
         models=[
             ModelOption(provider=m.provider, id=m.id, label=m.label, blocked=m.blocked)
             for m in MODELS
             if m.provider in available
         ],
     )
+
+
+LIMIT_MESSAGES = {
+    "per_minute": "Too many questions. Wait a minute and try again.",
+    "per_day": "You've reached today's question limit for this demo.",
+    "total_per_day": "This demo has reached its daily limit. Try again tomorrow.",
+}
+
+
+def check_limits(limiter: Limiter, client: str, settings: Settings) -> None:
+    caps = Caps(
+        per_minute=settings.visitor_per_minute,
+        per_day=settings.visitor_per_day,
+        total_per_day=settings.visitor_total_per_day,
+    )
+    if reached := limiter.attempt("ask", client, caps):
+        raise HTTPException(429, LIMIT_MESSAGES[reached])
 
 
 # Plain "def": the model call blocks, so FastAPI runs this in a thread pool.
@@ -114,7 +154,14 @@ def ask(
     make_provider: Annotated[Callable[[ProviderName, str], Provider], Depends(get_provider_factory)],
     settings: Annotated[Settings, Depends(get_settings)],
     store: Annotated[RequestStore, Depends(get_store)],
+    knowledge: Annotated[KnowledgeStore, Depends(get_knowledge)],
+    embedder: Annotated[GeminiEmbedder, Depends(get_embedder)],
+    admin: Annotated[bool, Depends(is_admin)],
+    limiter: Annotated[Limiter, Depends(get_limiter)],
+    http: Request,
 ) -> AskResponse:
+    if request.system_prompt is not None and not admin:
+        raise HTTPException(403, "Only the admin can change the instructions.")
     name = request.provider or settings.default_llm_provider
     if name not in available_providers(settings):
         raise HTTPException(400, f"No API key is set for {name}.")
@@ -125,11 +172,38 @@ def ask(
     if model.blocked:
         raise HTTPException(400, f"{model.label} can't be used: {model.blocked}.")
     provider = make_provider(name, model.id)
+    collection = None
+    if request.collection_id is not None:
+        collection = knowledge.get_collection(request.collection_id)
+        if not collection:
+            raise HTTPException(404, "Collection not found.")
+        if not settings.gemini_api_key:
+            raise HTTPException(400, "Searching documents needs a Gemini API key.")
+        if not collection["documents"]:
+            raise HTTPException(400, "This collection has no documents yet.")
+    system = request.system_prompt
+    if system is None:
+        system = collection["system_prompt"] if collection else DEFAULT_SYSTEM_PROMPT
+    if collection:
+        system = f"{system}\n\n{GROUNDING_RULES}".strip()
+    sources: list[Source] = []
+    if not admin:
+        check_limits(limiter, client_id(http), settings)
     started = time.perf_counter()
     reply = Reply(text="", input_tokens=0, output_tokens=0)
     status, problem = 200, None
     try:
-        reply = provider.generate(request.question)
+        prompt = request.question
+        if collection:
+            hits = knowledge.search(collection["id"], embedder.embed_query(request.question))
+            if not hits:
+                raise HTTPException(400, "This collection has no documents yet.")
+            prompt = with_sources(request.question, hits)
+            sources = [
+                Source(document_id=h.get("document_id"), document=h["document"], heading=h["heading"] or "", excerpt=h["content"][:300])
+                for h in hits
+            ]
+        reply = provider.generate(prompt, system)
         if not reply.text:  # e.g. the reply was blocked
             status, problem = 502, "The model returned no answer."
     except RateLimited as error:
@@ -154,6 +228,9 @@ def ask(
             {
                 **usage.model_dump(),
                 "question": request.question,
+                "system_prompt": system,
+                "collection": collection["name"] if collection else None,
+                "sources": [s.model_dump() for s in sources],
                 "answer": None if problem else reply.text,
                 "error": problem,
                 "status_code": status,
@@ -165,11 +242,11 @@ def ask(
 
     if problem:
         raise HTTPException(status, problem)
-    return AskResponse(answer=reply.text, **usage.model_dump())
+    return AskResponse(answer=reply.text, sources=sources, **usage.model_dump())
 
 
-# Shows everyone's questions: protect or remove this before deploying publicly
-@app.get("/requests")
+# Shows everyone's questions, so admin only
+@app.get("/requests", dependencies=[Depends(require_admin)])
 def list_requests(
     store: Annotated[RequestStore, Depends(get_store)],
     limit: Annotated[int, Query(ge=1, le=100)] = 20,

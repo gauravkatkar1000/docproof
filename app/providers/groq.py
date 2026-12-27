@@ -10,12 +10,14 @@ class GroqProvider:
         self.api_key = api_key
         self.client = client or httpx2.Client(timeout=30)  # seconds
 
-    def generate(self, prompt: str) -> Reply:
+    def generate(self, prompt: str, system: str = "") -> Reply:
+        messages = [{"role": "system", "content": system}] if system else []
+        messages.append({"role": "user", "content": prompt})
         try:
             response = self.client.post(
                 "https://api.groq.com/openai/v1/chat/completions",
                 headers={"Authorization": f"Bearer {self.api_key}"},
-                json={"model": self.model, "messages": [{"role": "user", "content": prompt}]},
+                json={"model": self.model, "messages": messages},
             )
         except httpx2.TimeoutException as error:
             raise ProviderTimeout(f"Groq timed out: {error!r}") from error

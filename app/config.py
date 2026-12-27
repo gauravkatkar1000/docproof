@@ -22,6 +22,13 @@ class Settings(BaseSettings):
     groq_api_key: str = ""
     groq_model: str = "openai/gpt-oss-120b"
 
+    # Needed to create, upload, delete or see history. Empty means nobody can.
+    admin_password: str = ""
+    # Questions from visitors (the admin isn't limited)
+    visitor_per_minute: int = 5
+    visitor_per_day: int = 30
+    visitor_total_per_day: int = 300  # keeps the free quota from being used up
+
 
 @lru_cache  # read the settings once, then reuse them
 def get_settings() -> Settings:

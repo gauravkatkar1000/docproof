@@ -25,4 +25,5 @@ class ProviderTimeout(ProviderError):
 class Provider(Protocol):
     model: str
 
-    def generate(self, prompt: str) -> Reply: ...
+    # system: instructions kept apart from the user's question; empty means none
+    def generate(self, prompt: str, system: str = "") -> Reply: ...

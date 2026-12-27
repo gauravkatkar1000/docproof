@@ -1,13 +1,15 @@
 import pytest
+from tests.conftest import PASSWORD
 from fastapi.testclient import TestClient
 
 from app.config import Settings, get_settings
 from app.main import app, default_models
 from app.models import find_model
+from app.prompts import DEFAULT_SYSTEM_PROMPT
 from app.providers import ProviderError, ProviderTimeout, RateLimited, Reply, get_provider_factory
 from app.store import get_store
 
-client = TestClient(app)
+client = TestClient(app, headers={"X-Admin-Password": PASSWORD})
 
 
 class FakeStore:
@@ -20,13 +22,15 @@ class FakeStore:
 
 store = FakeStore()
 chosen = []  # provider names the route asked for
+systems = []  # system prompts the provider received
 
 
 class FakeProvider:
     def __init__(self, model, reply, error):
         self.model, self.reply, self.error = model, reply, error
 
-    def generate(self, prompt):
+    def generate(self, prompt, system=""):
+        systems.append(system)
         if self.error:
             raise self.error
         return Reply(text=self.reply or "", input_tokens=1000, output_tokens=200)
@@ -35,6 +39,7 @@ class FakeProvider:
 def use_fake_model(reply=None, error=None):
     store.saved.clear()
     chosen.clear()
+    systems.clear()
 
     def make(name, model):
         chosen.append(name)
@@ -149,3 +154,20 @@ def test_every_default_model_can_be_used():
     settings = Settings(_env_file=None, database_url="unused")
     for provider, model_id in default_models(settings).items():
         assert find_model(provider, model_id).blocked is None
+
+
+@pytest.mark.parametrize(
+    "body, expected",
+    [({}, DEFAULT_SYSTEM_PROMPT), ({"system_prompt": "Be brief."}, "Be brief."), ({"system_prompt": ""}, "")],
+)
+def test_sends_and_saves_the_system_prompt(body, expected):
+    use_fake_model(reply="Yes.")
+    client.post("/ask", json={"question": "Hi", **body})
+    assert systems == [expected]
+    assert store.saved[0]["system_prompt"] == expected
+
+
+def test_rejects_a_very_long_system_prompt():
+    use_fake_model(reply="unused")
+    response = client.post("/ask", json={"question": "Hi", "system_prompt": "x" * 4001})
+    assert response.status_code == 422

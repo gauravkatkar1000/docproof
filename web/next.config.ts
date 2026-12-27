@@ -8,8 +8,8 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return [{ source: "/api/:path*", destination: `${apiUrl}/:path*` }];
   },
-  // Longer than the API's 30s model timeout, so its error message gets through
-  experimental: { proxyTimeout: 35_000 },
+  // Long enough for an upload to be embedded
+  experimental: { proxyTimeout: 120_000 },
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

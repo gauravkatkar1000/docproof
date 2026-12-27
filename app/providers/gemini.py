@@ -13,9 +13,13 @@ class GeminiProvider:
             http_options=types.HttpOptions(timeout=30_000),  # milliseconds
         )
 
-    def generate(self, prompt: str) -> Reply:
+    def generate(self, prompt: str, system: str = "") -> Reply:
         try:
-            response = self.client.models.generate_content(model=self.model, contents=prompt)
+            response = self.client.models.generate_content(
+                model=self.model,
+                contents=prompt,
+                config=types.GenerateContentConfig(system_instruction=system or None),
+            )
         except errors.APIError as error:
             # Gemini can report its own deadline as a 504 reply
             kind = {429: RateLimited, 504: ProviderTimeout}.get(error.code, ProviderError)

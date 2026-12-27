@@ -1,4 +1,5 @@
 """Each provider must turn its own replies and errors into the shared shape."""
+import json
 from types import SimpleNamespace
 
 import httpx2
@@ -58,3 +59,27 @@ def test_network_timeouts_are_translated():
     for provider in (gemini(error=error), GroqProvider("key", "model", client=client)):
         with pytest.raises(ProviderTimeout):
             provider.generate("q")
+
+
+def test_system_prompt_is_kept_apart_from_the_question():
+    sent = {}
+
+    def generate_content(**kwargs):
+        sent["gemini"] = kwargs
+        return SimpleNamespace(text="Hi", usage_metadata=None)
+
+    def handle(request):
+        sent["groq"] = json.loads(request.content)
+        usage = {"prompt_tokens": 1, "completion_tokens": 1}
+        return httpx2.Response(200, json={"choices": [{"message": {"content": "Hi"}}], "usage": usage})
+
+    fake = SimpleNamespace(models=SimpleNamespace(generate_content=generate_content))
+    GeminiProvider("key", "model", client=fake).generate("q", "rules")
+    GroqProvider("key", "model", client=httpx2.Client(transport=httpx2.MockTransport(handle))).generate("q", "rules")
+
+    assert sent["gemini"]["contents"] == "q"
+    assert sent["gemini"]["config"].system_instruction == "rules"
+    assert sent["groq"]["messages"] == [
+        {"role": "system", "content": "rules"},
+        {"role": "user", "content": "q"},
+    ]

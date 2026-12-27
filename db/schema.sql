@@ -36,3 +36,34 @@ CREATE TABLE IF NOT EXISTS requests (
     cost_usd      numeric(12, 8) NOT NULL DEFAULT 0,  -- at paid-tier prices, when asked
     latency_ms    int     NOT NULL
 );
+
+-- Added later: CREATE TABLE IF NOT EXISTS won't change a table that already exists
+ALTER TABLE requests ADD COLUMN IF NOT EXISTS system_prompt text;
+
+-- Collections: separate sets of documents, each with its own instructions
+CREATE TABLE IF NOT EXISTS collections (
+    id            bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    name          text NOT NULL UNIQUE,
+    system_prompt text NOT NULL,
+    created_at    timestamptz NOT NULL DEFAULT now()
+);
+
+-- A file name only needs to be unique inside its collection
+ALTER TABLE documents ADD COLUMN IF NOT EXISTS collection_id bigint
+    NOT NULL REFERENCES collections (id) ON DELETE CASCADE;
+ALTER TABLE documents DROP CONSTRAINT IF EXISTS documents_path_key;
+CREATE UNIQUE INDEX IF NOT EXISTS documents_collection_path ON documents (collection_id, path);
+
+ALTER TABLE requests ADD COLUMN IF NOT EXISTS collection text;  -- name at the time of asking
+ALTER TABLE requests ADD COLUMN IF NOT EXISTS sources jsonb;
+
+-- The uploaded file itself, so it can be opened again
+ALTER TABLE documents ADD COLUMN IF NOT EXISTS file bytea;
+
+-- One row per attempt that counts towards a limit
+CREATE TABLE IF NOT EXISTS hits (
+    kind       text        NOT NULL,   -- "ask" or "bad_password"
+    client     text        NOT NULL,   -- hash of the caller's address, not the address
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS hits_recent ON hits (kind, created_at);

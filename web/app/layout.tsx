@@ -13,8 +13,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "FastAPI Docs Assistant",
-  description: "Ask questions about the FastAPI documentation",
+  title: "Docs Assistant",
+  description: "Ask questions about your document collections",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

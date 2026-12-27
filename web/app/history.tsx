@@ -1,6 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Markdown from "./markdown";
+import { apiFetch } from "./admin";
+import Sources from "./sources";
+import { Source, usd } from "./types";
 
 type Item = {
   id: number;
@@ -8,6 +12,9 @@ type Item = {
   question: string;
   answer: string | null;
   error: string | null;
+  system_prompt: string | null;
+  collection: string | null;
+  sources: Source[] | null;
   status_code: number;
   model: string;
   input_tokens: number;
@@ -21,9 +28,6 @@ type Log = {
   items: Item[];
 };
 
-// Costs are tiny, so two decimals would show $0.00
-const usd = (value: number) => `$${value.toFixed(6)}`;
-
 // "version" changes after each question, which makes the list reload
 export default function History({ version }: { version: number }) {
   const [log, setLog] = useState<Log | null>(null);
@@ -31,7 +35,7 @@ export default function History({ version }: { version: number }) {
 
   useEffect(() => {
     let stale = false; // ignore a slow reply if a newer one was requested
-    fetch("/api/requests")
+    apiFetch("/api/requests")
       .then((response) => (response.ok ? response.json() : Promise.reject()))
       .then((data: Log) => {
         if (stale) return;
@@ -46,13 +50,13 @@ export default function History({ version }: { version: number }) {
     };
   }, [version]);
 
-  if (failed) return <p className="text-red-600">Could not load the request history.</p>;
+  if (failed) return <p className="text-red-500">Could not load the request history.</p>;
   if (!log) return <p className="opacity-60">Loading history...</p>;
 
   const { totals, items } = log;
   return (
-    <section className="flex flex-col gap-3 border-t border-foreground/20 pt-6">
-      <h2 className="text-lg font-semibold">Usage</h2>
+    <section className="flex flex-col gap-4">
+      <h2 className="sr-only">Usage</h2>
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[
           ["Requests", totals.requests.toLocaleString()],
@@ -60,29 +64,43 @@ export default function History({ version }: { version: number }) {
           ["Output tokens", totals.output_tokens.toLocaleString()],
           ["Cost at paid rates", usd(totals.cost_usd)],
         ].map(([label, value]) => (
-          <div key={label} className="rounded-lg border border-foreground/20 p-3">
+          <div key={label} className="rounded-xl border border-line bg-surface p-3">
             <dt className="text-xs opacity-60">{label}</dt>
             <dd className="font-mono">{value}</dd>
           </div>
         ))}
       </dl>
-      <p className="text-xs opacity-60">You pay nothing on the free tier.</p>
+      <p className="text-xs text-muted">
+        You pay nothing on the free tier. Showing the latest {items.length} requests.
+      </p>
 
       <ul className="flex flex-col gap-2">
         {items.map((item) => (
-          <li key={item.id} className="rounded-lg border border-foreground/20 p-3">
+          <li key={item.id} className="rounded-xl border border-line bg-surface p-3">
             <details>
               <summary className="cursor-pointer">
                 <span className="break-words">{item.question}</span>
                 <span className="block font-mono text-xs opacity-60">
-                  {new Date(item.created_at).toLocaleString()} · {item.model} · HTTP {item.status_code} ·{" "}
+                  {new Date(item.created_at).toLocaleString()} · {item.collection ? `${item.collection} · ` : ""}{item.model} · HTTP {item.status_code} ·{" "}
                   {item.input_tokens} in / {item.output_tokens} out · {usd(item.cost_usd)} ·{" "}
                   {(item.latency_ms / 1000).toFixed(1)}s
                 </span>
               </summary>
-              <p className={`mt-2 whitespace-pre-wrap break-words ${item.error ? "text-red-600" : ""}`}>
-                {item.answer ?? item.error}
-              </p>
+              <div className="mt-3">
+                {item.answer !== null ? (
+                  <Markdown text={item.answer} />
+                ) : (
+                  <p className="text-sm text-red-500">{item.error}</p>
+                )}
+              </div>
+              <div className="mt-2">
+                <Sources sources={item.sources ?? []} />
+              </div>
+              {item.system_prompt !== null && (
+                <p className="mt-2 whitespace-pre-wrap break-words border-t border-line pt-2 text-xs opacity-60">
+                  System prompt: {item.system_prompt || "none"}
+                </p>
+              )}
             </details>
           </li>
         ))}

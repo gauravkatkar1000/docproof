@@ -1,6 +1,7 @@
 """Database access for the request log. SQL lives here, not in the routes."""
 import psycopg
 from psycopg.rows import dict_row
+from psycopg.types.json import Jsonb
 
 from app.config import get_settings
 
@@ -18,12 +19,12 @@ class RequestStore:
         with self._connect() as conn:
             conn.execute(
                 """
-                INSERT INTO requests (question, answer, error, status_code, model,
+                INSERT INTO requests (question, system_prompt, collection, sources, answer, error, status_code, model,
                     input_tokens, output_tokens, cost_usd, latency_ms)
-                VALUES (%(question)s, %(answer)s, %(error)s, %(status_code)s, %(model)s,
+                VALUES (%(question)s, %(system_prompt)s, %(collection)s, %(sources)s, %(answer)s, %(error)s, %(status_code)s, %(model)s,
                     %(input_tokens)s, %(output_tokens)s, %(cost_usd)s, %(latency_ms)s)
                 """,
-                record,
+                {**record, "sources": Jsonb(record["sources"])},
             )
 
     def recent(self, limit: int) -> tuple[dict, list[dict]]:
