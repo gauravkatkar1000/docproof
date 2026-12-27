@@ -35,6 +35,7 @@ export default function Assistant() {
   const [saveError, setSaveError] = useState("");
   const [drafts, setDrafts] = useState<Record<string, string>>({}); // half-typed questions
   const [filesOpen, setFilesOpen] = useState(false); // the sidebar on small screens
+  const [menuOpen, setMenuOpen] = useState(false); // header links on small screens
   const [version, setVersion] = useState(0);
   const [admin, setAdmin] = useState(false); // only shows buttons; the server does the checking
   const [signingIn, setSigningIn] = useState(false);
@@ -205,7 +206,7 @@ export default function Assistant() {
 
   return (
     <div className="flex h-dvh flex-col">
-      <header className="flex items-center gap-3 border-b border-line px-4 py-3">
+      <header className="relative flex items-center gap-3 border-b border-line px-4 py-3">
         <a href="#" className="font-semibold">
           {route ? "← Projects" : "DocProof"}
         </a>
@@ -229,27 +230,42 @@ export default function Assistant() {
               Files
             </button>
           )}
-          {project && (
-            <button
-              type="button"
-              onClick={() => {
-                setOpened(null);
-                setHistoryOpen(!showHistory);
-              }}
-              aria-expanded={showHistory}
-              className={`rounded-lg border border-line px-3 py-1 ${showHistory ? "bg-accent text-white" : ""}`}
-            >
-              History
-            </button>
-          )}
-          {project && (
-            <a href={`#evals/${project.id}`} className="rounded-lg border border-line px-3 py-1">
-              Evals
+          <button
+            type="button"
+            onClick={() => setMenuOpen((open) => !open)}
+            aria-expanded={menuOpen}
+            className="rounded-lg border border-line px-3 py-1 md:hidden"
+          >
+            Menu
+          </button>
+          {/* One set of links: a drop-down on phones, a row from "md" up. A click on any closes it. */}
+          <div
+            onClick={() => setMenuOpen(false)}
+            className={`${menuOpen ? "flex" : "hidden"} absolute right-4 top-full z-10 min-w-40 flex-col gap-2 rounded-xl border border-line bg-surface p-2 md:static md:flex md:min-w-0 md:flex-row md:border-0 md:bg-transparent md:p-0`}
+          >
+            {project && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMenuOpen(false);
+                  setOpened(null);
+                  setHistoryOpen(!showHistory);
+                }}
+                aria-expanded={showHistory}
+                className={`rounded-lg border border-line px-3 py-1 ${showHistory ? "bg-accent text-white" : ""}`}
+              >
+                History
+              </button>
+            )}
+            {project && (
+              <a href={`#evals/${project.id}`} className="rounded-lg border border-line px-3 py-1">
+                Evals
+              </a>
+            )}
+            <a href="#usage" className={`rounded-lg border border-line px-3 py-1 ${route === "usage" ? "bg-accent text-white" : ""}`}>
+              Usage
             </a>
-          )}
-          <a href="#usage" className={`rounded-lg border border-line px-3 py-1 ${route === "usage" ? "bg-accent text-white" : ""}`}>
-            Usage
-          </a>
+          </div>
           <button
             type="button"
             onClick={() => {
