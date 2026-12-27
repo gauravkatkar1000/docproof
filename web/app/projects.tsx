@@ -56,12 +56,6 @@ export default function Projects({ projects, onCreated }: Props) {
               </a>
             </li>
           ))}
-          <li>
-            <a href="#general" className={card}>
-              <span className="font-medium">General chat</span>
-              <span className="text-sm text-muted">No documents</span>
-            </a>
-          </li>
         </ul>
       )}
 

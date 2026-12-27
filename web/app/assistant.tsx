@@ -58,7 +58,7 @@ export default function Assistant() {
   const project = projects?.find((p) => `project/${p.id}` === route) ?? null;
   const evalsFor = projects?.find((p) => `evals/${p.id}` === route) ?? null;
   const canEdit = (p: Collection) => admin || ownsProject(p.id);
-  const chatting = route === "general" || project !== null;
+  const chatting = project !== null;
   // A document belongs to the project it was opened from
   const openDoc = opened?.route === route && project ? opened : null;
   const thread = turns[route] ?? [];
@@ -195,7 +195,7 @@ export default function Assistant() {
         <a href="#" className="font-semibold">
           {route ? "← Projects" : "DocProof"}
         </a>
-        {chatting && <h1 className="min-w-0 truncate text-muted">{project?.name ?? "General chat"}</h1>}
+        {chatting && <h1 className="min-w-0 truncate text-muted">{project?.name}</h1>}
         {evalsFor && (
           <h1 className="min-w-0 truncate text-muted">
             <a href={`#project/${evalsFor.id}`} className="underline">

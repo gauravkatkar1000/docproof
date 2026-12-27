@@ -6,13 +6,6 @@ import { OpenDoc } from "./doc-panel";
 import Sources from "./sources";
 import { Collection, Turn, usd } from "./types";
 
-const EXAMPLES = [
-  "How do path parameters work?",
-  "What does Depends do?",
-  "When should a route be async def?",
-  "How do I validate a request body?",
-];
-
 type Props = {
   turns: Turn[];
   project: Collection | null;
@@ -28,7 +21,8 @@ export default function Thread({ turns, project, onPick, onOpen }: Props) {
     latest.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [turns]);
 
-  if (turns.length === 0 && project) {
+  if (turns.length === 0) {
+    if (!project) return null;
     return (
       <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
         <h2 className="text-2xl font-semibold">Ask about {project.name}</h2>
@@ -37,32 +31,6 @@ export default function Thread({ turns, project, onPick, onOpen }: Props) {
             ? "Answers come only from this project's documents, with sources."
             : "Add documents from the sidebar to start asking."}
         </p>
-      </div>
-    );
-  }
-
-  if (turns.length === 0) {
-    return (
-      <div className="flex h-full flex-col items-center justify-center gap-6 text-center">
-        <div>
-          <h2 className="text-2xl font-semibold">Ask about FastAPI</h2>
-          <p className="mt-2 text-sm text-muted">
-            Answers come from the model&apos;s own knowledge. Open a project to answer from documents.
-          </p>
-        </div>
-        <ul className="grid w-full gap-2 sm:grid-cols-2">
-          {EXAMPLES.map((example) => (
-            <li key={example}>
-              <button
-                type="button"
-                onClick={() => onPick(example)}
-                className="h-full w-full rounded-xl border border-line bg-surface p-3 text-left text-sm hover:border-accent"
-              >
-                {example}
-              </button>
-            </li>
-          ))}
-        </ul>
       </div>
     );
   }

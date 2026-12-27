@@ -86,13 +86,6 @@ describe("conversation", () => {
   const show = (props: Partial<Parameters<typeof Thread>[0]>) =>
     render(<Thread turns={[]} project={null} onPick={() => {}} onOpen={() => {}} {...props} />);
 
-  it("offers examples in general chat", async () => {
-    const pick = vi.fn();
-    show({ onPick: pick });
-    await userEvent.click(screen.getByRole("button", { name: "What does Depends do?" }));
-    expect(pick).toHaveBeenCalledWith("What does Depends do?");
-  });
-
   it("asks for documents in an empty project", () => {
     show({ project: { ...project, documents: 0 } });
     expect(screen.getByText(/Add documents from the sidebar/)).toBeInTheDocument();

@@ -75,7 +75,7 @@ describe("visitor", () => {
 
   it("sees the reason when a question fails", async () => {
     api({ "POST /api/ask": { status: 429, body: { detail: "Too many questions." } } });
-    await open("general");
+    await open("project/1");
     await ask("hi");
     expect(await screen.findByText("Too many questions.")).toBeInTheDocument();
   });
