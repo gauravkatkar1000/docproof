@@ -44,12 +44,12 @@ describe("question box", () => {
     expect(screen.getByRole("button", { name: "Sending..." })).toBeDisabled();
   });
 
-  it("switches model with the provider and disables blocked models", async () => {
+  it("switches model with the provider and leaves out blocked models", async () => {
     const choose = vi.fn();
     render(<Box onChoice={choose} />);
     await userEvent.selectOptions(screen.getByLabelText("Provider"), "groq");
     expect(choose).toHaveBeenCalledWith("groq|oss");
-    expect(screen.getByRole("option", { name: "Pro (not free)" })).toBeDisabled();
+    expect(screen.queryByRole("option", { name: /Pro/ })).toBeNull();
     expect(screen.queryByRole("option", { name: "OSS" })).toBeNull();
   });
 });

@@ -76,11 +76,12 @@ export default function Composer(props: Props) {
               onChange={(event) => props.onChoice(event.target.value)}
               className="w-44 truncate rounded-lg border border-line bg-surface px-2 py-1.5 text-sm"
             >
+              {/* Blocked models aren't offered: why they are blocked is our business */}
               {catalog.models
-                .filter((m) => m.provider === provider)
+                .filter((m) => m.provider === provider && !m.blocked)
                 .map((m) => (
-                  <option key={m.id} value={`${provider}|${m.id}`} disabled={Boolean(m.blocked)}>
-                    {m.blocked ? `${m.label} (${m.blocked})` : m.label}
+                  <option key={m.id} value={`${provider}|${m.id}`}>
+                    {m.label}
                   </option>
                 ))}
             </select>
