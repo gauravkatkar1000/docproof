@@ -175,3 +175,30 @@ describe("reaching the screen", () => {
     expect(await screen.findByRole("tab", { name: "Test cases" })).toBeInTheDocument();
   });
 });
+
+describe("results for visitors", () => {
+  const full = { mode: "full", counts: true };
+  const summary = (id: number, passed: number, setup: object = full) => ({
+    id, created_at: "2026-12-27T10:00:00Z", total: 2, done: 2, passed, points: 0, system_prompt: "p", setup,
+  });
+  const result = (question: string, passed: boolean) => ({
+    id: question, question, type: "direct", passed, reason: passed ? "" : "Missed a point.",
+    retrieval: 2, score: 2, invented: !passed, citations_ok: true, timings: { model: 900 },
+  });
+
+  it("shows the stored full runs, failures first, and nothing to run", async () => {
+    fakeApi({
+      [RUNS]: { body: [summary(3, 2, { mode: "search" }), summary(2, 1), summary(1, 0)] },
+      "GET /api/evals/2": { body: { results: [result("good one", true), result("bad one", false)] } },
+      "GET /api/evals/1": { body: { results: [result("old miss", false), result("older miss", false)] } },
+    });
+    render(<Evals project={{ ...project, demo: true }} catalog={catalog} onSaved={async () => {}} canEdit={false} canDelete={false} onCopied={async () => {}} />);
+    expect(await screen.findByText("1 of 2")).toBeInTheDocument();
+    expect(screen.getByText(/tuned against these same 2 cases/)).toBeInTheDocument();
+    const text = document.body.textContent!;
+    expect(text.indexOf("bad one")).toBeLessThan(text.indexOf("good one"));
+    expect(screen.getByText("Run that passed 0 of 2")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Run evals/ })).toBeNull();
+    expect(screen.queryByRole("tab", { name: "Run" })).toBeNull();
+  });
+});

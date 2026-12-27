@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { apiFetch } from "./admin";
 import CopyButton from "./copy-button";
 import EvalCases from "./eval-cases";
+import EvalResults from "./eval-results";
 import { Busy, finishRun, Progress, Report, Run } from "./eval-run";
 import { Catalog, Collection, errorFrom } from "./types";
 
@@ -28,12 +29,12 @@ type Props = {
   onCopied: (id: number) => Promise<void>;
 };
 
-const TABS = ["Run", "Past runs", "Test cases"] as const;
+const TABS = ["Results", "Run", "Past runs", "Test cases"] as const;
 const button = "rounded-lg border border-line px-3 py-1.5 text-sm disabled:opacity-40";
 const field = "rounded-lg border border-line bg-surface px-2 py-1.5 text-sm";
 
 export default function Evals({ project, catalog, onSaved, canEdit, canDelete, onCopied }: Props) {
-  const [tab, setTab] = useState<(typeof TABS)[number]>("Run");
+  const [tab, setTab] = useState<(typeof TABS)[number]>(canDelete ? "Run" : "Results");
   const [runs, setRuns] = useState<Summary[] | null>(null);
   const [run, setRun] = useState<Run | null>(null); // the one on screen
   const [running, setRunning] = useState(false);
@@ -141,7 +142,8 @@ export default function Evals({ project, catalog, onSaved, canEdit, canDelete, o
   return (
     <section className="mx-auto flex max-w-3xl flex-col gap-4 px-4 py-6">
       <div role="tablist" className="flex gap-2">
-        {TABS.map((name) => (
+        {/* Visitors can't run anything, so that tab only appears for a run they opened */}
+        {TABS.filter((name) => name !== "Run" || canDelete || run).map((name) => (
           <button
             key={name}
             type="button"
@@ -153,12 +155,12 @@ export default function Evals({ project, catalog, onSaved, canEdit, canDelete, o
             }}
             className={`${button} ${tab === name ? "bg-accent text-white" : ""}`}
           >
-            {name}
+            {name === "Run" && !canDelete ? "Run details" : name}
           </button>
         ))}
       </div>
 
-      {!canDelete && (
+      {!canDelete && tab !== "Results" && (
         <div className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-3 text-sm">
           <p>
             Only the admin can run evals.{" "}
@@ -174,9 +176,11 @@ export default function Evals({ project, catalog, onSaved, canEdit, canDelete, o
 
       {!running && note && <p className="text-sm text-amber-600">{note}</p>}
 
+      {tab === "Results" && <EvalResults project={project} />}
+      {tab === "Results" && project.demo && !canEdit && <CopyButton projectId={project.id} onCopied={onCopied} />}
+
       {tab === "Run" && (
         <>
-          {!canDelete && !run && <p className="text-sm text-muted">Open one under Past runs to see its results.</p>}
           {canDelete && (
           <div className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-3 text-sm">
             <div className="flex flex-wrap items-center gap-3">
