@@ -356,6 +356,9 @@ export default function Assistant() {
                     loading={loading}
                     onSend={send}
                   />
+                  <p className="mt-1 text-center text-xs text-muted">
+                    Questions and answers are saved. Don&apos;t enter personal information.
+                  </p>
                 </>
               )}
             </div>
