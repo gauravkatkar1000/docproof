@@ -24,7 +24,7 @@ Visitors get a few questions a day, because it runs on free model quotas.
 - Answers show which documents they cited and which were only searched
 - A public **Results** page per project, built from stored eval runs: score over time, kinds of
   case, failures and step timings
-- An **Evals** screen per project: run them, see earlier runs, edit the test cases
+- An **Evals** screen per project: see earlier runs and edit the test cases; the admin runs them
 - A changed project prompt can only be saved after its evals have run. It is
   refused if it passes fewer questions than the saved one, with a warning for smaller problems
 - Each project has a History panel with its own questions, tokens and cost
