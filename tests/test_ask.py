@@ -3,7 +3,7 @@ from tests.conftest import PASSWORD
 from fastapi.testclient import TestClient
 
 from app.config import Settings, get_settings
-from app.main import app, default_models
+from app.main import app, default_models, excerpt
 from app.models import find_model
 from app.prompts import DEFAULT_SYSTEM_PROMPT
 from app.providers import ProviderError, ProviderTimeout, RateLimited, Reply, get_provider_factory
@@ -177,3 +177,9 @@ def test_rejects_a_very_long_system_prompt():
     use_fake_model(reply="unused")
     response = client.post("/ask", json={"question": "Hi", "system_prompt": "x" * 4001})
     assert response.status_code == 422
+
+
+def test_excerpts_end_on_a_whole_word():
+    assert excerpt("short") == "short"
+    assert excerpt("alpha beta gamma", 12) == "alpha beta…"
+    assert excerpt("x" * 20, 5) == "xxxxx…"

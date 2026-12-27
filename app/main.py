@@ -147,6 +147,15 @@ LIMIT_MESSAGES = {
 }
 
 
+def excerpt(text: str, limit: int = 300) -> str:
+    """The start of a passage, ending on a whole word."""
+    if len(text) <= limit:
+        return text
+    cut = text[: limit + 1]
+    end = max(cut.rfind(" "), cut.rfind("\n"))
+    return text[: end if end > 0 else limit].rstrip() + "…"
+
+
 def check_limits(limiter: Limiter, client: str, settings: Settings) -> None:
     caps = Caps(
         per_minute=settings.visitor_per_minute,
@@ -226,7 +235,7 @@ def ask(
             not_searched = knowledge.unready(collection["id"])
             prompt = earlier(turns) + with_sources(request.question, hits)
             sources = [
-                Source(document_id=h.get("document_id"), document=h["document"], heading=h["heading"] or "", excerpt=h["content"][:300])
+                Source(document_id=h.get("document_id"), document=h["document"], heading=h["heading"] or "", excerpt=excerpt(h["content"]))
                 for h in hits
             ]
         with timings.step("model"):
