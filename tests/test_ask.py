@@ -5,7 +5,10 @@ from fastapi.testclient import TestClient
 from app.config import Settings, get_settings
 from app.main import app, default_models, excerpt
 from app.models import find_model
-from app.prompts import DEFAULT_SYSTEM_PROMPT
+from app.embeddings import get_embedder
+from app.knowledge import get_knowledge
+from app.prompts import with_rules
+from app.rerank import Reranker, get_reranker
 from app.providers import ProviderError, ProviderTimeout, RateLimited, Reply, get_provider_factory
 from app.store import get_store
 
@@ -24,6 +27,30 @@ class FakeStore:
             r for r in self.saved
             if r["session_id"] == session_id and r["collection_id"] == collection_id and r["answer"]
         ]
+
+
+class FakeKnowledge:
+    """One project with one passage, and the embedder that goes with it."""
+
+    api_key = "x"
+
+    def get_collection(self, collection_id):
+        return {"id": 1, "name": "HR", "system_prompt": "You are HR.", "documents": 1} if collection_id == 1 else None
+
+    def embed_query(self, text):
+        return [0.0]
+
+    def search(self, collection_id, vector, limit=5):
+        return [{"document_id": 1, "document": "a.md", "heading": "Leave", "content": "Five days."}]
+
+    def unready(self, collection_id):
+        return []
+
+
+def use_fake_project():
+    app.dependency_overrides[get_knowledge] = FakeKnowledge
+    app.dependency_overrides[get_embedder] = FakeKnowledge
+    app.dependency_overrides[get_reranker] = lambda: Reranker("", "")
 
 
 store = FakeStore()
@@ -57,6 +84,7 @@ def use_fake_model(reply=None, error=None):
         _env_file=None, database_url="unused", gemini_api_key="x", groq_api_key=""
     )
     app.dependency_overrides[get_store] = lambda: store
+    use_fake_project()
 
 
 @pytest.fixture(autouse=True)
@@ -66,7 +94,7 @@ def reset_overrides():
 
 
 def ask(question="What is FastAPI?"):
-    return client.post("/ask", json={"question": question})
+    return client.post("/ask", json={"question": question, "collection_id": 1})
 
 
 def test_returns_answer():
@@ -122,14 +150,14 @@ def test_empty_reply():
 @pytest.mark.parametrize("body, expected", [({}, "gemini"), ({"provider": "gemini"}, "gemini")])
 def test_picks_provider(body, expected):
     use_fake_model(reply="Yes.")
-    client.post("/ask", json={"question": "Hi", **body})
+    client.post("/ask", json={"question": "Hi", "collection_id": 1, **body})
     assert chosen == [expected]
 
 
 @pytest.mark.parametrize("name, status", [("groq", 400), ("openai", 422)])
 def test_refuses_unusable_provider(name, status):
     use_fake_model(reply="unused")
-    response = client.post("/ask", json={"question": "Hi", "provider": name})
+    response = client.post("/ask", json={"question": "Hi", "collection_id": 1, "provider": name})
     assert response.status_code == status
     assert chosen == []
 
@@ -143,7 +171,7 @@ def test_lists_only_providers_with_keys():
 
 def test_uses_the_chosen_model_and_its_price():
     use_fake_model(reply="Yes.")
-    body = client.post("/ask", json={"question": "Hi", "model": "gemini-3.1-flash-lite"}).json()
+    body = client.post("/ask", json={"question": "Hi", "collection_id": 1, "model": "gemini-3.1-flash-lite"}).json()
     assert body["model"] == "gemini-3.1-flash-lite"
     assert body["cost_usd"] == pytest.approx(0.00055)  # 0.00025 in + 0.0003 out
 
@@ -151,7 +179,7 @@ def test_uses_the_chosen_model_and_its_price():
 @pytest.mark.parametrize("model", ["gemini-3.8-flash", "made-up", "openai/gpt-oss-120b"])
 def test_refuses_blocked_or_unknown_model(model):
     use_fake_model(reply="unused")
-    response = client.post("/ask", json={"question": "Hi", "model": model})
+    response = client.post("/ask", json={"question": "Hi", "collection_id": 1, "model": model})
     assert response.status_code == 400
     assert chosen == []
 
@@ -163,19 +191,28 @@ def test_every_default_model_can_be_used():
 
 
 @pytest.mark.parametrize(
-    "body, expected",
-    [({}, DEFAULT_SYSTEM_PROMPT), ({"system_prompt": "Be brief."}, "Be brief."), ({"system_prompt": ""}, "")],
+    "body, written",
+    [({}, "You are HR."), ({"system_prompt": "Be brief."}, "Be brief."), ({"system_prompt": ""}, "")],
 )
-def test_sends_and_saves_the_system_prompt(body, expected):
+def test_sends_and_saves_the_system_prompt(body, written):
     use_fake_model(reply="Yes.")
-    client.post("/ask", json={"question": "Hi", **body})
-    assert systems == [expected]
-    assert store.saved[0]["system_prompt"] == expected
+    client.post("/ask", json={"question": "Hi", "collection_id": 1, **body})
+    # the rules to answer from the documents go with whatever was written
+    assert systems == [with_rules(written)]
+    assert store.saved[0]["system_prompt"] == with_rules(written)
+
+
+def test_a_question_must_belong_to_a_project():
+    use_fake_model(reply="unused")
+    assert client.post("/ask", json={"question": "Write me a poem"}).status_code == 422
+    assert client.post("/ask", json={"question": "q", "collection_id": None}).status_code == 422
+    assert client.post("/ask", json={"question": "q", "collection_id": 9}).status_code == 404
+    assert systems == []  # no model was asked
 
 
 def test_rejects_a_very_long_system_prompt():
     use_fake_model(reply="unused")
-    response = client.post("/ask", json={"question": "Hi", "system_prompt": "x" * 4001})
+    response = client.post("/ask", json={"question": "Hi", "collection_id": 1, "system_prompt": "x" * 4001})
     assert response.status_code == 422
 
 

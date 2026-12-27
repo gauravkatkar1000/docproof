@@ -72,7 +72,7 @@ export default function Assistant() {
   const loading = thread.some((t) => t.answer === undefined && !t.error);
   const followupsLeft: number | undefined = last?.meta?.followups_left ?? undefined;
   const chatFull = followupsLeft === 0;
-  const savedPrompt = project?.system_prompt ?? catalog?.default_system_prompt ?? "";
+  const savedPrompt = project?.system_prompt ?? "";
   const edited: string | undefined = edits[route];
   const systemPrompt = edited ?? savedPrompt;
 
@@ -196,13 +196,7 @@ export default function Assistant() {
     });
   }
 
-  const promptState = !systemPrompt.trim()
-    ? "off"
-    : systemPrompt !== savedPrompt
-      ? "edited"
-      : project
-        ? "saved"
-        : "default";
+  const promptState = !systemPrompt.trim() ? "off" : systemPrompt !== savedPrompt ? "edited" : "saved";
 
   return (
     <div className="flex h-dvh flex-col">

@@ -7,6 +7,7 @@ from app.knowledge import get_knowledge
 from app.main import app
 from app.providers import Reply, get_provider_factory
 from app.store import get_store
+from tests.test_ask import use_fake_project
 
 visitor = TestClient(app)
 admin = {"X-Admin-Password": PASSWORD}
@@ -21,6 +22,15 @@ class Fake:
     def save(self, record):
         pass
 
+    def get_collection(self, collection_id):
+        return {"id": 1, "name": "HR", "system_prompt": "p", "documents": 1}
+
+    def search(self, collection_id, vector, limit=5):
+        return [{"document_id": 1, "document": "a.md", "heading": "Leave", "content": "Five days."}]
+
+    def unready(self, collection_id):
+        return []
+
     def delete_collection(self, collection_id):
         return True
 
@@ -34,6 +44,8 @@ def fakes():
         get_provider_factory: lambda: lambda name, model: fake,
         get_settings: lambda: Settings(_env_file=None, gemini_api_key="x"),
     }
+    use_fake_project()
+    app.dependency_overrides[get_knowledge] = lambda: fake  # also knows how to delete
     yield
     app.dependency_overrides = {}
 
@@ -83,7 +95,7 @@ def test_correct_password_is_never_counted():
 
 
 def ask(headers=None, **body):
-    return visitor.post("/ask", json={"question": "hi", **body}, headers=headers)
+    return visitor.post("/ask", json={"question": "hi", "collection_id": 1, **body}, headers=headers)
 
 
 def test_visitors_are_limited_but_admin_is_not():
@@ -101,9 +113,10 @@ def test_anyone_can_try_other_instructions_on_their_own_question():
     assert ask(system_prompt="Be brief").status_code == 200
 
 
-def test_groq_alone_works_without_a_gemini_key():
+def test_groq_can_answer_but_searching_still_needs_gemini():
     app.dependency_overrides[get_settings] = lambda: Settings(_env_file=None, gemini_api_key="", groq_api_key="x")
-    assert ask(provider="groq").status_code == 200
+    response = ask(provider="groq")
+    assert response.status_code == 400 and "Gemini API key" in response.json()["detail"]
 
 
 def test_history_can_be_limited_to_one_collection():

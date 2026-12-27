@@ -1,11 +1,5 @@
 """Prompts live here so they can be read, changed and versioned in one place."""
 
-DEFAULT_SYSTEM_PROMPT = """You answer questions about FastAPI.
-- Keep answers short: a few sentences, with a code example only if it helps.
-- If the question isn't about FastAPI or Python web APIs, say you can only help with FastAPI.
-- If you aren't sure, say "I don't know". Don't guess."""
-
-
 # Added to every collection's prompt on the server, so editing a prompt can't remove it
 GROUNDING_RULES = """Answer using only the numbered sources in the message.
 Cite the sources you use like [1].

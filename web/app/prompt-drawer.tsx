@@ -47,9 +47,7 @@ export default function PromptDrawer({ open, value, fallback, collection, canSav
           </button>
         </div>
         <p className="text-sm text-muted">
-          {collection
-            ? `Instructions for ${collection}. The rules to answer only from its documents are always added.`
-            : "The system prompt sent with every question. Clear it to compare answers without one."}
+          Instructions for {collection}. The rules to answer only from its documents are always added.
         </p>
         <textarea
           aria-label="System prompt"

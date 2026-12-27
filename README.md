@@ -35,7 +35,7 @@ Visitors get a few questions a day, because it runs on free model quotas.
 - First-time visitors agree that their questions are saved before they can ask
 - Ask from a chat-style web page or through the API
 - Choose the provider (Gemini or Groq) and model
-- Edit the system prompt, or clear it to compare answers without one
+- Edit the system prompt; the rules to answer only from the documents are always added
 - Every request is saved with its tokens, latency and cost at paid-tier prices
 - Clear errors for bad input, rate limits, provider failures and timeouts
 
@@ -191,7 +191,7 @@ a project returns that key once.
 |---|---|
 | `GET /health` | Says the process is up; doesn't touch the database |
 | `GET /providers` | Providers and models that can be picked, and why others can't |
-| `POST /ask` | `{"question": "...", "provider": "...", "model": "...", "system_prompt": "..."}`; only `question` is required |
+| `POST /ask` | `{"question": "...", "collection_id": 1, "provider": "...", "model": "...", "system_prompt": "..."}`; `question` and `collection_id` are required |
 | `GET /requests` | Totals and recent requests for your `X-Visitor-Key` (admin: all); `?collection_id=` for one project |
 | `GET /admin/check` | 204 if the password is right (**admin**) |
 | `GET /collections` | List collections |
@@ -216,7 +216,8 @@ Visitors share a daily allowance, set in `app/config.py`: 10 new projects and 10
 Send the same `session_id` (a UUID) to ask follow-ups; a fifth question returns 409.
 Search uses the earlier questions too, and the evals don't cover follow-ups yet.
 
-`POST /ask` also takes `collection_id`. Without it, the model answers from its own knowledge.
+`POST /ask` needs a `collection_id`: it answers from that project's documents, not as a general
+chatbot.
 A `system_prompt` sent with a question applies to that question only.
 
 | Status | When |
@@ -241,7 +242,7 @@ A `system_prompt` sent with a question applies to that question only.
 | `app/ingest/` | Text extraction and chunking |
 | `app/embeddings.py`, `app/knowledge.py` | Embeddings, and SQL for documents and search |
 | `app/models.py` | Model list, prices and why some are blocked |
-| `app/prompts.py` | The default system prompt, the shared rules and the grader prompt |
+| `app/prompts.py` | The shared rules and the grader prompt |
 | `app/timing.py` | Times each step of an answer |
 | `app/store.py` | SQL for the request log |
 | `app/db.py` | Pooled database connections |

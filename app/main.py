@@ -16,7 +16,7 @@ from app.embeddings import GeminiEmbedder, get_embedder
 from app.knowledge import KnowledgeStore, get_knowledge
 from app.limits import Caps, Limiter, client_id, get_limiter
 from app.models import MODELS, cost_usd, find_model
-from app.prompts import DEFAULT_SYSTEM_PROMPT, with_rules, with_sources
+from app.prompts import with_rules, with_sources
 from app.rerank import CANDIDATES, Reranker, get_reranker
 from app.providers import (
     Provider,
@@ -43,7 +43,7 @@ class AskRequest(BaseModel):
     question: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
     provider: ProviderName | None = None  # empty means the default from settings
     model: str | None = None  # empty means that provider's default
-    collection_id: int | None = None  # answer from these documents; empty means none
+    collection_id: int  # required: this answers from documents, it isn't a general chatbot
     # Left out means the default prompt; "" means send no system prompt
     system_prompt: Annotated[str, StringConstraints(strip_whitespace=True, max_length=4000)] | None = None
     session_id: UUID | None = None  # the same id on each question of one chat
@@ -61,7 +61,6 @@ class ProviderList(BaseModel):
     available: list[ProviderName]
     default_models: dict[ProviderName, str]
     models: list[ModelOption]
-    default_system_prompt: str
 
 
 class Usage(BaseModel):
@@ -131,7 +130,6 @@ def list_providers(settings: Annotated[Settings, Depends(get_settings)]) -> Prov
         default=settings.default_llm_provider,
         available=available,
         default_models=default_models(settings),
-        default_system_prompt=DEFAULT_SYSTEM_PROMPT,
         models=[
             ModelOption(provider=m.provider, id=m.id, label=m.label, blocked=m.blocked)
             for m in MODELS
@@ -191,27 +189,23 @@ def ask(
     if model.blocked:
         raise HTTPException(400, f"{model.label} can't be used: {model.blocked}.")
     provider = make_provider(name, model.id)
-    collection = None
-    if request.collection_id is not None:
-        collection = knowledge.get_collection(request.collection_id)
-        if not collection:
-            raise HTTPException(404, "Collection not found.")
-        if not settings.gemini_api_key:
-            raise HTTPException(400, "Searching documents needs a Gemini API key.")
-        if not collection["documents"]:
-            raise HTTPException(400, "This collection has no documents yet.")
+    collection = knowledge.get_collection(request.collection_id)
+    if not collection:
+        raise HTTPException(404, "Collection not found.")
+    if not settings.gemini_api_key:
+        raise HTTPException(400, "Searching documents needs a Gemini API key.")
+    if not collection["documents"]:
+        raise HTTPException(400, "This collection has no documents yet.")
     system = request.system_prompt
     if system is None:
-        system = collection["system_prompt"] if collection else DEFAULT_SYSTEM_PROMPT
-    if collection:
-        system = with_rules(system)
+        system = collection["system_prompt"]
+    system = with_rules(system)
     sources: list[Source] = []
     not_searched: list[str] = []
     reranked = False
     turns: list[dict] = []
-    collection_id = collection["id"] if collection else None
     if request.session_id:
-        turns = store.session_turns(request.session_id, collection_id)
+        turns = store.session_turns(request.session_id, collection["id"])
         if len(turns) > MAX_FOLLOWUPS:  # before the limits, so it costs the visitor nothing
             raise HTTPException(409, f"This chat has used its {MAX_FOLLOWUPS} follow-up questions. Start a new chat.")
     if not admin:
@@ -221,23 +215,21 @@ def ask(
     reply = Reply(text="", input_tokens=0, output_tokens=0)
     status, problem = 200, None
     try:
-        prompt = f"{earlier(turns)}Question: {request.question}" if turns else request.question
         query = search_text(request.question, turns)
-        if collection:
-            with timings.step("embed"):
-                vector = embedder.embed_query(query)
-            with timings.step("search"):
-                hits = knowledge.search(collection["id"], vector, limit=CANDIDATES)
-            if not hits:
-                raise HTTPException(400, "No document here is ready yet. Check their status.")
-            with timings.step("rerank"):
-                hits, reranked = reranker.rerank(query, hits)
-            not_searched = knowledge.unready(collection["id"])
-            prompt = earlier(turns) + with_sources(request.question, hits)
-            sources = [
-                Source(document_id=h.get("document_id"), document=h["document"], heading=h["heading"] or "", excerpt=excerpt(h["content"]))
-                for h in hits
-            ]
+        with timings.step("embed"):
+            vector = embedder.embed_query(query)
+        with timings.step("search"):
+            hits = knowledge.search(collection["id"], vector, limit=CANDIDATES)
+        if not hits:
+            raise HTTPException(400, "No document here is ready yet. Check their status.")
+        with timings.step("rerank"):
+            hits, reranked = reranker.rerank(query, hits)
+        not_searched = knowledge.unready(collection["id"])
+        prompt = earlier(turns) + with_sources(request.question, hits)
+        sources = [
+            Source(document_id=h.get("document_id"), document=h["document"], heading=h["heading"] or "", excerpt=excerpt(h["content"]))
+            for h in hits
+        ]
         with timings.step("model"):
             reply = provider.generate(prompt, system)
         if not reply.text:  # e.g. the reply was blocked
@@ -267,8 +259,8 @@ def ask(
                 "session_id": request.session_id,
                 "visitor": visitor_id(http.headers.get("x-visitor-key")),
                 "system_prompt": system,
-                "collection": collection["name"] if collection else None,
-                "collection_id": collection["id"] if collection else None,
+                "collection": collection["name"],
+                "collection_id": collection["id"],
                 "sources": [s.model_dump() for s in sources],
                 "answer": None if problem else reply.text,
                 "error": problem,

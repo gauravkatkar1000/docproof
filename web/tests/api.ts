@@ -29,7 +29,6 @@ export const catalog = {
     { provider: "gemini", id: "pro", label: "Pro", blocked: "not free" },
     { provider: "groq", id: "oss", label: "OSS", blocked: null },
   ],
-  default_system_prompt: "Default prompt",
 };
 
 export const project = { id: 1, name: "HR", system_prompt: "Saved prompt", documents: 2 };

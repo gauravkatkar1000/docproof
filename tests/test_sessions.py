@@ -8,7 +8,7 @@ SESSION = str(uuid4())
 
 
 def ask(question, session=SESSION):
-    body = {"question": question}
+    body = {"question": question, "collection_id": 1}
     if session:
         body["session_id"] = session
     return client.post("/ask", json=body)
