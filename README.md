@@ -22,6 +22,8 @@ Visitors get a few questions a day, because it runs on free model quotas.
 - Sample questions on the HR demo, and a phone layout checked at 360 to 500px
 - Upload PDF, DOCX, Markdown or text; each file shows its indexing status
 - Answers show which documents they cited and which were only searched
+- A public **Results** page per project, built from stored eval runs: score over time, kinds of
+  case, failures and step timings
 - An **Evals** screen per project: run them, see earlier runs, edit the test cases
 - A changed project prompt can only be saved after its evals have run. It is
   refused if it passes fewer questions than the saved one, with a warning for smaller problems
