@@ -27,6 +27,11 @@ export default function DocPanel({ doc, onClose }: { doc: OpenDoc; onClose: () =
           ✕
         </button>
       </div>
+      {doc.name.toLowerCase().endsWith(".pdf") && doc.page && (
+        <p className="border-b border-line px-3 py-1 text-xs text-muted">
+          Opened at cited page {doc.page}. Passages aren&apos;t highlighted in PDFs.
+        </p>
+      )}
       {/* key: reload when the page number changes. The server never sends uploads as their own HTML. */}
       <iframe key={src} src={src} title={displayName(doc.name)} className="min-h-0 flex-1" />
     </section>

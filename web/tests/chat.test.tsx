@@ -1,3 +1,4 @@
+import DocPanel from "../app/doc-panel";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
@@ -120,5 +121,14 @@ describe("conversation", () => {
     expect(screen.getByText("Thinking...")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(pick).toHaveBeenCalledWith("two");
+  });
+});
+
+describe("document panel", () => {
+  it("says that a cited PDF page isn't highlighted", () => {
+    const { rerender } = render(<DocPanel doc={{ id: 1, name: "a.pdf", page: 3 }} onClose={() => {}} />);
+    expect(screen.getByText(/cited page 3. Passages aren't highlighted/)).toBeInTheDocument();
+    rerender(<DocPanel doc={{ id: 1, name: "a.docx", section: "Leave" }} onClose={() => {}} />);
+    expect(screen.queryByText(/highlighted in PDFs/)).toBeNull();
   });
 });
