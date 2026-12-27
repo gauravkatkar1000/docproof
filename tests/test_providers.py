@@ -83,3 +83,16 @@ def test_system_prompt_is_kept_apart_from_the_question():
         {"role": "system", "content": "rules"},
         {"role": "user", "content": "q"},
     ]
+
+
+def test_network_failures_are_translated():
+    error = httpx2.ConnectError("down")
+
+    def fail(request):
+        raise error
+
+    client = httpx2.Client(transport=httpx2.MockTransport(fail))
+    for provider in (gemini(error=error), GroqProvider("key", "model", client=client)):
+        with pytest.raises(ProviderError) as raised:
+            provider.generate("q")
+        assert type(raised.value) is ProviderError

@@ -21,6 +21,8 @@ export type Turn = {
   question: string;
   answer?: string;
   sources?: Source[];
+  not_searched?: string[];
+  reranked?: boolean;
   error?: string;
   meta?: Meta;
   seconds?: string;
@@ -40,4 +42,10 @@ export async function errorFrom(response: Response): Promise<string> {
   const body = await response.json().catch(() => null);
   if (typeof body?.detail === "string") return body.detail;
   return body?.detail?.[0]?.msg ?? "The API is not reachable.";
+}
+
+// Which of the numbered sources the answer cites, for example [1] or [1, 3]
+export function citedNumbers(answer: string): Set<number> {
+  const groups = [...answer.matchAll(/\[(\d+(?:\s*,\s*\d+)*)\]/g)];
+  return new Set(groups.flatMap((group) => group[1].split(",").map(Number)));
 }

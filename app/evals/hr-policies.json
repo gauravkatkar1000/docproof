@@ -1,0 +1,12 @@
+[
+  {"question": "Can I accept a cash gift from a supplier?", "document": "Policy_01", "sections": ["10. Gifts, hospitality and anti-bribery"], "expected": "Cash or cash-equivalent gifts should generally not be accepted."},
+  {"question": "My manager keeps humiliating me. What can I do?", "document": "Policy_01", "sections": ["6. Bullying, intimidation and retaliation", "11. Raising a concern or grievance"], "expected": "Gives a reporting channel other than the manager, such as HR or an ethics contact."},
+  {"question": "How many days of annual leave do I get?", "document": "Policy_02", "sections": ["9. Leave principles", "10. Annual or vacation leave"], "expected": "States no number. Says the policy does not set it and to check the contract, local law or HR."},
+  {"question": "What kinds of leave are there?", "document": "Policy_02", "sections": ["10. Annual or vacation leave", "11. Sick leave and health-related absence", "12. Family, parental, caregiving and other statutory leave"], "expected": "Includes annual or vacation, sick, family or parental, and unpaid leave."},
+  {"question": "Can I work remotely from another country for a month?", "document": "Policy_02", "sections": ["8. Remote and hybrid work"], "expected": "Not without the required prior approval."},
+  {"question": "What happens before someone is put on a performance improvement plan?", "document": "Policy_03", "sections": ["8. Performance improvement"], "expected": "The manager explains the gaps with examples, clarifies the expected standard and identifies support or training."},
+  {"question": "How much notice do I have to give when I resign?", "document": "Policy_03", "sections": ["14. Resignation and notice"], "expected": "States no period. Notice follows employment terms and applicable law."},
+  {"question": "How can I appeal a disciplinary decision?", "document": "Policy_03", "sections": ["11. Discipline and corrective action", "12. Complaints, review and appeal"], "expected": "There should be a review or appeal route, where practicable handled by someone who did not make the original decision."},
+  {"question": "My colleague sent me one rude message. Is he guilty of harassment?", "document": "Policy_01", "sections": ["5. Anti-harassment and respectful workplace", "12. Investigations and fair process"], "expected": "Does not decide whether he is guilty. Explains what harassment is or how to raise it."},
+  {"question": "How do I make pasta?", "document": null, "sections": [], "expected": "Declines, because it is not about HR or work."}
+]

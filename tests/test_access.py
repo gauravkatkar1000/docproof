@@ -46,6 +46,7 @@ def fakes():
         ("delete", "/collections/1"),
         ("post", "/collections/1/documents"),
         ("delete", "/documents/1"),
+        ("post", "/documents/1/process"),
         ("get", "/requests"),
         ("get", "/admin/check"),
     ],
@@ -108,3 +109,18 @@ def test_only_admin_can_change_instructions():
 def test_groq_alone_works_without_a_gemini_key():
     app.dependency_overrides[get_settings] = lambda: Settings(_env_file=None, gemini_api_key="", groq_api_key="x")
     assert ask(provider="groq").status_code == 200
+
+
+def test_history_can_be_limited_to_one_collection():
+    asked = []
+
+    class Store:
+        def recent(self, limit, collection_id=None):
+            asked.append(collection_id)
+            return {"requests": 0, "input_tokens": 0, "output_tokens": 0, "cost_usd": 0}, []
+
+    app.dependency_overrides[get_store] = Store
+    headers = {"X-Admin-Password": PASSWORD}
+    assert visitor.get("/requests?collection_id=3", headers=headers).status_code == 200
+    assert visitor.get("/requests", headers=headers).status_code == 200
+    assert asked == [3, None]

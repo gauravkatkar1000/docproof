@@ -52,10 +52,17 @@ CREATE TABLE IF NOT EXISTS collections (
 ALTER TABLE documents ADD COLUMN IF NOT EXISTS collection_id bigint
     NOT NULL REFERENCES collections (id) ON DELETE CASCADE;
 ALTER TABLE documents DROP CONSTRAINT IF EXISTS documents_path_key;
-CREATE UNIQUE INDEX IF NOT EXISTS documents_collection_path ON documents (collection_id, path);
+-- Not unique: an old version stays searchable while its replacement is being indexed
+DROP INDEX IF EXISTS documents_collection_path;
+CREATE INDEX IF NOT EXISTS documents_collection_name ON documents (collection_id, path);
 
 ALTER TABLE requests ADD COLUMN IF NOT EXISTS collection text;  -- name at the time of asking
 ALTER TABLE requests ADD COLUMN IF NOT EXISTS sources jsonb;
+-- The id, so a project's history isn't mixed with a later project of the same name.
+-- No foreign key: history stays after a project is deleted.
+ALTER TABLE requests ADD COLUMN IF NOT EXISTS collection_id bigint;
+UPDATE requests r SET collection_id = c.id FROM collections c
+    WHERE r.collection_id IS NULL AND r.collection = c.name AND r.created_at >= c.created_at;
 
 -- The uploaded file itself, so it can be opened again
 ALTER TABLE documents ADD COLUMN IF NOT EXISTS file bytea;
@@ -67,3 +74,15 @@ CREATE TABLE IF NOT EXISTS hits (
     created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS hits_recent ON hits (kind, created_at);
+
+-- One test run of a prompt. A prompt can only be saved after its run is complete.
+CREATE TABLE IF NOT EXISTS eval_runs (
+    id            bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    created_at    timestamptz NOT NULL DEFAULT now(),
+    collection_id bigint NOT NULL REFERENCES collections (id) ON DELETE CASCADE,
+    system_prompt text NOT NULL,
+    questions     jsonb NOT NULL,
+    results       jsonb NOT NULL DEFAULT '[]'
+);
+-- Which documents and questions the run saw, so an outdated run can't allow a save
+ALTER TABLE eval_runs ADD COLUMN IF NOT EXISTS fingerprint text NOT NULL DEFAULT '';

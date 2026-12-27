@@ -13,7 +13,8 @@ from app.embeddings import GeminiEmbedder, get_embedder
 from app.knowledge import KnowledgeStore, get_knowledge
 from app.limits import Caps, Limiter, client_id, get_limiter
 from app.models import MODELS, cost_usd, find_model
-from app.prompts import DEFAULT_SYSTEM_PROMPT, GROUNDING_RULES, with_sources
+from app.prompts import DEFAULT_SYSTEM_PROMPT, with_rules, with_sources
+from app.rerank import CANDIDATES, Reranker, get_reranker
 from app.providers import (
     Provider,
     ProviderError,
@@ -23,13 +24,14 @@ from app.providers import (
     available_providers,
     get_provider_factory,
 )
-from app.routes import collections
+from app.routes import collections, evals
 from app.store import RequestStore, get_store
 
 logger = logging.getLogger(__name__)
 
 app = FastAPI(title="FastAPI Docs Assistant")
 app.include_router(collections.router)
+app.include_router(evals.router)
 
 
 class AskRequest(BaseModel):
@@ -74,6 +76,8 @@ class Source(BaseModel):
 class AskResponse(Usage):
     answer: str
     sources: list[Source] = []
+    not_searched: list[str] = []  # documents still being indexed
+    reranked: bool = False
 
 
 class LoggedRequest(Usage):
@@ -155,6 +159,7 @@ def ask(
     settings: Annotated[Settings, Depends(get_settings)],
     store: Annotated[RequestStore, Depends(get_store)],
     knowledge: Annotated[KnowledgeStore, Depends(get_knowledge)],
+    reranker: Annotated[Reranker, Depends(get_reranker)],
     embedder: Annotated[GeminiEmbedder, Depends(get_embedder)],
     admin: Annotated[bool, Depends(is_admin)],
     limiter: Annotated[Limiter, Depends(get_limiter)],
@@ -185,8 +190,10 @@ def ask(
     if system is None:
         system = collection["system_prompt"] if collection else DEFAULT_SYSTEM_PROMPT
     if collection:
-        system = f"{system}\n\n{GROUNDING_RULES}".strip()
+        system = with_rules(system)
     sources: list[Source] = []
+    not_searched: list[str] = []
+    reranked = False
     if not admin:
         check_limits(limiter, client_id(http), settings)
     started = time.perf_counter()
@@ -195,9 +202,12 @@ def ask(
     try:
         prompt = request.question
         if collection:
-            hits = knowledge.search(collection["id"], embedder.embed_query(request.question))
+            vector = embedder.embed_query(request.question)
+            hits = knowledge.search(collection["id"], vector, limit=CANDIDATES)
             if not hits:
-                raise HTTPException(400, "This collection has no documents yet.")
+                raise HTTPException(400, "No document here is ready yet. Check their status.")
+            hits, reranked = reranker.rerank(request.question, hits)
+            not_searched = knowledge.unready(collection["id"])
             prompt = with_sources(request.question, hits)
             sources = [
                 Source(document_id=h.get("document_id"), document=h["document"], heading=h["heading"] or "", excerpt=h["content"][:300])
@@ -230,6 +240,7 @@ def ask(
                 "question": request.question,
                 "system_prompt": system,
                 "collection": collection["name"] if collection else None,
+                "collection_id": collection["id"] if collection else None,
                 "sources": [s.model_dump() for s in sources],
                 "answer": None if problem else reply.text,
                 "error": problem,
@@ -242,7 +253,7 @@ def ask(
 
     if problem:
         raise HTTPException(status, problem)
-    return AskResponse(answer=reply.text, sources=sources, **usage.model_dump())
+    return AskResponse(answer=reply.text, sources=sources, not_searched=not_searched, reranked=reranked, **usage.model_dump())
 
 
 # Shows everyone's questions, so admin only
@@ -250,6 +261,7 @@ def ask(
 def list_requests(
     store: Annotated[RequestStore, Depends(get_store)],
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    collection_id: int | None = None,
 ) -> RequestLog:
-    totals, items = store.recent(limit)
+    totals, items = store.recent(limit, collection_id)
     return RequestLog(totals=totals, items=items)

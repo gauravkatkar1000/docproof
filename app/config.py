@@ -22,6 +22,10 @@ class Settings(BaseSettings):
     groq_api_key: str = ""
     groq_model: str = "openai/gpt-oss-120b"
 
+    # Reranks search results. Without a key, the vector search order is used.
+    cohere_api_key: str = ""
+    cohere_rerank_model: str = "rerank-v5.0-fast"
+
     # Needed to create, upload, delete or see history. Empty means nobody can.
     admin_password: str = ""
     # Questions from visitors (the admin isn't limited)

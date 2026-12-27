@@ -7,6 +7,12 @@ from app.config import get_settings
 TOP_K = 5
 
 
+_DROP_UNFINISHED = (
+    "DELETE FROM documents d WHERE d.collection_id = %s AND d.path = %s AND d.id <> %s "
+    "AND EXISTS (SELECT 1 FROM chunks c WHERE c.document_id = d.id AND c.embedding IS NULL)"
+)
+
+
 class DuplicateName(ValueError):
     pass
 
@@ -65,35 +71,77 @@ class KnowledgeStore:
 
     def list_documents(self, collection_id: int) -> list[dict]:
         return self._all(
-            "SELECT d.id, d.path AS name, d.created_at, count(c.id) AS chunks "
+            "SELECT d.id, d.path AS name, d.created_at, count(c.id) AS chunks, count(c.embedding) AS ready "
             "FROM documents d LEFT JOIN chunks c ON c.document_id = d.id "
             "WHERE d.collection_id = %s GROUP BY d.id ORDER BY d.path",
             collection_id,
         )
 
-    def find_unchanged(self, collection_id: int, name: str, content_hash: str) -> bool:
+    def progress(self, document_id: int) -> dict | None:
         return self._one(
-            "SELECT id FROM documents WHERE collection_id = %s AND path = %s AND content_hash = %s AND file IS NOT NULL",
-            collection_id, name, content_hash,
-        ) is not None
+            "SELECT d.id, d.path AS name, count(c.id) AS chunks, count(c.embedding) AS ready "
+            "FROM documents d LEFT JOIN chunks c ON c.document_id = d.id "
+            "WHERE d.id = %s GROUP BY d.id",
+            document_id,
+        )
 
-    def replace_document(self, collection_id, name, file, content, content_hash, chunks, vectors) -> None:
-        # One transaction: a failure leaves the old version untouched
-        with self._connect() as conn:
-            conn.execute("DELETE FROM documents WHERE collection_id = %s AND path = %s", (collection_id, name))
+    def find_same(self, collection_id: int, name: str, content_hash: str) -> int | None:
+        """The id of an identical earlier upload, if there is one."""
+        found = self._one(
+            "SELECT id FROM documents WHERE collection_id = %s AND path = %s AND content_hash = %s "
+            "AND file IS NOT NULL ORDER BY id DESC LIMIT 1",
+            collection_id, name, content_hash,
+        )
+        return found["id"] if found else None
+
+    def save_document(self, collection_id, name, file, content, content_hash, chunks) -> int:
+        """Stores the file and its chunks. They get embeddings later, in batches."""
+        with self._connect() as conn:  # one transaction
+            # An earlier upload that never finished is useless now. A finished one stays for now.
+            conn.execute(_DROP_UNFINISHED, (collection_id, name, 0))
             document = conn.execute(
                 "INSERT INTO documents (collection_id, path, title, file, content, content_hash) "
                 "VALUES (%s, %s, %s, %s, %s, %s) RETURNING id",
                 (collection_id, name, name, file, content, content_hash),
             ).fetchone()
             conn.cursor().executemany(
-                "INSERT INTO chunks (document_id, chunk_index, heading, content, embedding) "
-                "VALUES (%s, %s, %s, %s, %s::vector)",
-                [
-                    (document["id"], i, heading, text, _vector(vector))
-                    for i, ((heading, text), vector) in enumerate(zip(chunks, vectors))
-                ],
+                "INSERT INTO chunks (document_id, chunk_index, heading, content) VALUES (%s, %s, %s, %s)",
+                [(document["id"], i, heading, text) for i, (heading, text) in enumerate(chunks)],
             )
+        return document["id"]
+
+    def pending_chunks(self, document_id: int, limit: int) -> list[dict]:
+        return self._all(
+            "SELECT id, heading, content FROM chunks WHERE document_id = %s AND embedding IS NULL "
+            "ORDER BY chunk_index LIMIT %s",
+            document_id, limit,
+        )
+
+    def drop_unfinished(self, collection_id: int, name: str, keep: int) -> None:
+        with self._connect() as conn:
+            conn.execute(_DROP_UNFINISHED, (collection_id, name, keep))
+
+    def save_vectors(self, document_id: int, vectors: list[tuple[int, list[float]]]) -> None:
+        with self._connect() as conn:
+            conn.cursor().executemany(
+                "UPDATE chunks SET embedding = %s::vector WHERE id = %s",
+                [(_vector(vector), chunk_id) for chunk_id, vector in vectors],
+            )
+            # Once nothing is left to embed, the new version takes over from the old, in one step
+            conn.execute(
+                "DELETE FROM documents old USING documents new WHERE new.id = %s "
+                "AND old.collection_id = new.collection_id AND old.path = new.path AND old.id < new.id "
+                "AND NOT EXISTS (SELECT 1 FROM chunks c WHERE c.document_id = new.id AND c.embedding IS NULL)",
+                (document_id,),
+            )
+
+    def unready(self, collection_id: int) -> list[str]:
+        rows = self._all(
+            "SELECT d.path FROM documents d WHERE d.collection_id = %s AND EXISTS "
+            "(SELECT 1 FROM chunks c WHERE c.document_id = d.id AND c.embedding IS NULL) ORDER BY d.path",
+            collection_id,
+        )
+        return [row["path"] for row in rows]
 
     def get_file(self, document_id: int) -> dict | None:
         return self._one(
@@ -108,7 +156,10 @@ class KnowledgeStore:
         return self._all(
             "SELECT d.id AS document_id, d.path AS document, c.heading, c.content "
             "FROM chunks c JOIN documents d ON d.id = c.document_id "
-            "WHERE d.collection_id = %s ORDER BY c.embedding <=> %s::vector LIMIT %s",
+            # Half-indexed documents are left out entirely, so an answer never rests on part of one
+            "WHERE d.collection_id = %s AND NOT EXISTS "
+            "(SELECT 1 FROM chunks p WHERE p.document_id = d.id AND p.embedding IS NULL) "
+            "ORDER BY c.embedding <=> %s::vector LIMIT %s",
             collection_id, _vector(vector), limit,
         )
 

@@ -1,8 +1,24 @@
+import socket
+
 import pytest
 
 from app.limits import Limiter, exceeded
 
 PASSWORD = "test-password"
+
+
+@pytest.fixture(autouse=True)
+def no_network(monkeypatch):
+    """No test can reach a model, Cohere or a remote database, so none can spend tokens."""
+    real = socket.socket.connect
+
+    def connect(sock, address):
+        host = address[0] if isinstance(address, tuple) else "local"
+        if host not in ("127.0.0.1", "::1", "localhost", "local"):
+            raise RuntimeError(f"A test tried to reach {host}")
+        return real(sock, address)
+
+    monkeypatch.setattr(socket.socket, "connect", connect)
 
 
 @pytest.fixture(autouse=True)
@@ -20,6 +36,8 @@ def no_database_limits(monkeypatch):
         return reached
 
     monkeypatch.setattr(Limiter, "attempt", attempt)
+    for key in ("GEMINI_API_KEY", "GROQ_API_KEY", "COHERE_API_KEY"):
+        monkeypatch.setenv(key, "")  # never the real keys from .env
     monkeypatch.setenv("ADMIN_PASSWORD", PASSWORD)
     monkeypatch.setenv("DATABASE_URL", "unused")
     return hits

@@ -5,6 +5,7 @@ import Markdown from "./markdown";
 import { apiFetch } from "./admin";
 import Sources from "./sources";
 import { Source, usd } from "./types";
+import { OpenDoc } from "./doc-panel";
 
 type Item = {
   id: number;
@@ -28,14 +29,20 @@ type Log = {
   items: Item[];
 };
 
-// "version" changes after each question, which makes the list reload
-export default function History({ version }: { version: number }) {
+type Props = {
+  version: number; // changes after each question, which makes the list reload
+  projectId?: number; // show one project only
+  narrow?: boolean; // in the side panel
+  onOpen?: (doc: OpenDoc) => void;
+};
+
+export default function History({ version, projectId, narrow, onOpen }: Props) {
   const [log, setLog] = useState<Log | null>(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let stale = false; // ignore a slow reply if a newer one was requested
-    apiFetch("/api/requests")
+    apiFetch(projectId ? `/api/requests?collection_id=${projectId}` : "/api/requests")
       .then((response) => (response.ok ? response.json() : Promise.reject()))
       .then((data: Log) => {
         if (stale) return;
@@ -48,7 +55,7 @@ export default function History({ version }: { version: number }) {
     return () => {
       stale = true;
     };
-  }, [version]);
+  }, [version, projectId]);
 
   if (failed) return <p className="text-red-500">Could not load the request history.</p>;
   if (!log) return <p className="opacity-60">Loading history...</p>;
@@ -57,7 +64,7 @@ export default function History({ version }: { version: number }) {
   return (
     <section className="flex flex-col gap-4">
       <h2 className="sr-only">Usage</h2>
-      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <dl className={`grid grid-cols-2 gap-3 ${narrow ? "" : "sm:grid-cols-4"}`}>
         {[
           ["Requests", totals.requests.toLocaleString()],
           ["Input tokens", totals.input_tokens.toLocaleString()],
@@ -74,6 +81,7 @@ export default function History({ version }: { version: number }) {
         You pay nothing on the free tier. Showing the latest {items.length} requests.
       </p>
 
+      {items.length === 0 && <p className="text-sm text-muted">No questions yet.</p>}
       <ul className="flex flex-col gap-2">
         {items.map((item) => (
           <li key={item.id} className="rounded-xl border border-line bg-surface p-3">
@@ -81,7 +89,7 @@ export default function History({ version }: { version: number }) {
               <summary className="cursor-pointer">
                 <span className="break-words">{item.question}</span>
                 <span className="block font-mono text-xs opacity-60">
-                  {new Date(item.created_at).toLocaleString()} · {item.collection ? `${item.collection} · ` : ""}{item.model} · HTTP {item.status_code} ·{" "}
+                  {new Date(item.created_at).toLocaleString()} · {!projectId && item.collection ? `${item.collection} · ` : ""}{item.model} · HTTP {item.status_code} ·{" "}
                   {item.input_tokens} in / {item.output_tokens} out · {usd(item.cost_usd)} ·{" "}
                   {(item.latency_ms / 1000).toFixed(1)}s
                 </span>
@@ -94,7 +102,7 @@ export default function History({ version }: { version: number }) {
                 )}
               </div>
               <div className="mt-2">
-                <Sources sources={item.sources ?? []} />
+                <Sources sources={item.sources ?? []} answer={item.answer ?? ""} onOpen={onOpen} />
               </div>
               {item.system_prompt !== null && (
                 <p className="mt-2 whitespace-pre-wrap break-words border-t border-line pt-2 text-xs opacity-60">

@@ -5,22 +5,29 @@ import { apiFetch } from "./admin";
 import { OpenDoc } from "./doc-panel";
 import { Collection, errorFrom } from "./types";
 
-type Doc = { id: number; name: string; chunks: number };
+type Doc = { id: number; name: string; chunks: number; ready: number };
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// Outside the component: a loop keeps running after switching projects
+const indexing = new Map<number, Promise<void>>();
 
 type Props = {
   project: Collection;
   openId?: number; // the document on screen
   canEdit: boolean;
+  usedIds: Set<number | null | undefined>; // cited by the latest answer
   onOpen: (doc: OpenDoc) => void;
   onRemoved: (id: number) => void;
   onChanged: () => Promise<void>; // reload the project list
   onDeleted: () => void;
 };
 
-export default function Sidebar({ project, canEdit, openId, onOpen, onRemoved, onChanged, onDeleted }: Props) {
+export default function Sidebar({ project, canEdit, usedIds, openId, onOpen, onRemoved, onChanged, onDeleted }: Props) {
   const [docs, setDocs] = useState<Doc[] | null>(null);
   const [log, setLog] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  const [stage, setStage] = useState<Record<number, string>>({}); // live status per document
   const [confirming, setConfirming] = useState<number | "project" | null>(null); // delete needs two clicks
   const [version, setVersion] = useState(0); // bump to reload the list
 
@@ -40,30 +47,88 @@ export default function Sidebar({ project, canEdit, openId, onOpen, onRemoved, o
     await onChanged();
   }
 
-  // One at a time, so the free embedding limit isn't hit all at once
+  const show = (id: number, text: string) => setStage((all) => ({ ...all, [id]: text }));
+
+  function setProgress(doc: Doc) {
+    setDocs((all) => {
+      const others = (all ?? []).filter((d) => d.id !== doc.id);
+      return [...others, doc].sort((a, b) => a.name.localeCompare(b.name));
+    });
+  }
+
+  // Embeds a document batch by batch, waiting whenever the free limit is reached
+  function index(doc: Doc): Promise<void> {
+    let running = indexing.get(doc.id);
+    if (!running) {
+      running = embed(doc).finally(() => indexing.delete(doc.id));
+      indexing.set(doc.id, running);
+    } else show(doc.id, "Indexing...");
+    return running.then(() => show(doc.id, ""));
+  }
+
+  async function embed(doc: Doc) {
+    let waits = 0;
+    while (doc.ready < doc.chunks) {
+      show(doc.id, `Indexing ${doc.ready}/${doc.chunks}`);
+      const response = await apiFetch(`/api/documents/${doc.id}/process`, { method: "POST" });
+      if (response.status === 429 && waits < 10) {
+        waits += 1;
+        show(doc.id, `Waiting for free limit, ${doc.ready}/${doc.chunks}`);
+        await wait(30_000);
+        continue;
+      }
+      if (!response.ok) throw new Error(await errorFrom(response));
+      doc = await response.json();
+      waits = 0;
+      setProgress(doc);
+    }
+  }
+
+  async function resume(doc: Doc) {
+    setBusy(true);
+    setLog([]);
+    try {
+      await index(doc);
+    } catch (error) {
+      show(doc.id, "");
+      setLog([`${doc.name}: ${error instanceof Error ? error.message : "stopped"}`]);
+    }
+    await changed();
+    setBusy(false);
+  }
+
+  // One file at a time, so the free embedding limit isn't hit all at once
   async function upload(files: File[]) {
     setBusy(true);
     setLog([]);
     for (const file of files) {
+      const note = (text: string) => setLog((lines) => [...lines.filter((l) => !l.startsWith(`${file.name}:`)), `${file.name}: ${text}`]);
       // Checked here too: a host can reject a big upload before the API sees it
       if (file.size > 4 * 1024 * 1024) {
-        setLog((lines) => [...lines, `${file.name}: larger than 4 MB`]);
+        note("larger than 4 MB");
         continue;
       }
       const form = new FormData();
       form.append("file", file);
-      setLog((lines) => [...lines, `${file.name}: uploading...`]);
-      let result: string;
+      note("reading...");
+      let added: Doc | undefined;
       try {
         const response = await apiFetch(`/api/collections/${project.id}/documents`, { method: "POST", body: form });
-        if (response.ok) {
-          const body = await response.json();
-          result = body.unchanged ? "already up to date" : "added";
-        } else result = await errorFrom(response);
-      } catch {
-        result = "upload failed";
+        if (!response.ok) {
+          note(await errorFrom(response));
+          continue;
+        }
+        const body: Doc & { unchanged: boolean } = await response.json();
+        added = body;
+        setProgress(body);
+        const already = body.unchanged && body.ready === body.chunks;
+        if (!already) note("indexing...");
+        await index(body);
+        note(already ? "already up to date" : "ready");
+      } catch (error) {
+        if (added) show(added.id, "");
+        note(`${error instanceof Error ? error.message : "upload failed"}${added ? " Press Resume to continue." : ""}`);
       }
-      setLog((lines) => [...lines.slice(0, -1), `${file.name}: ${result}`]);
     }
     await changed();
     setBusy(false);
@@ -94,7 +159,7 @@ export default function Sidebar({ project, canEdit, openId, onOpen, onRemoved, o
           <label
             className={`rounded-lg bg-accent px-3 py-2 text-center text-sm font-medium text-white focus-within:ring-2 focus-within:ring-foreground ${busy ? "opacity-40" : "cursor-pointer"}`}
           >
-            {busy ? "Uploading..." : "+ Add documents"}
+            {busy ? "Working..." : "+ Add documents"}
             <input
               type="file"
               multiple
@@ -122,7 +187,8 @@ export default function Sidebar({ project, canEdit, openId, onOpen, onRemoved, o
       <ul className="min-h-0 flex-1 overflow-y-auto">
         {docs?.length === 0 && <li className="text-sm text-muted">No documents yet.</li>}
         {docs?.map((doc) => (
-          <li key={doc.id} className="group flex items-center gap-1 rounded-lg hover:bg-background">
+          <li key={doc.id} className="rounded-lg hover:bg-background">
+            <div className="flex items-center gap-1">
             <button
               type="button"
               onClick={() => onOpen({ id: doc.id, name: doc.name })}
@@ -143,6 +209,26 @@ export default function Sidebar({ project, canEdit, openId, onOpen, onRemoved, o
                 {confirming === doc.id ? "Remove?" : "✕"}
               </button>
             )}
+            </div>
+            <p aria-live="polite" className="flex flex-wrap gap-2 px-2 pb-1 text-xs">
+              {stage[doc.id] ? (
+                <span className="animate-pulse text-amber-600">{stage[doc.id]}</span>
+              ) : doc.ready < doc.chunks ? (
+                <>
+                  <span className="text-amber-600">
+                    Not ready, {doc.ready}/{doc.chunks}
+                  </span>
+                  {canEdit && (
+                    <button type="button" disabled={busy} onClick={() => resume(doc)} className="underline">
+                      Resume
+                    </button>
+                  )}
+                </>
+              ) : (
+                <span className="text-muted">✓ Ready</span>
+              )}
+              {usedIds.has(doc.id) && <span className="text-accent">· used in last answer</span>}
+            </p>
           </li>
         ))}
       </ul>

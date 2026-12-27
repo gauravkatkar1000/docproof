@@ -11,7 +11,7 @@ from app.ingest.chunking import split
 from app.ingest.extract import Section, UnreadableFile, extract
 from app.knowledge import get_knowledge
 from app.main import app
-from app.providers import Reply, get_provider_factory
+from app.providers import RateLimited, Reply, get_provider_factory
 from app.store import get_store
 
 client = TestClient(app, headers={"X-Admin-Password": PASSWORD})
@@ -21,18 +21,23 @@ class FakeKnowledge:
     def __init__(self):
         self.saved, self.hits, self.searched = [], [], []
         self.documents = 1
+        self.not_ready = []
 
     def get_collection(self, collection_id):
         found = {"id": 1, "name": "HR", "system_prompt": "You are HR.", "documents": self.documents}
         return found if collection_id == 1 else None
 
-    def find_unchanged(self, *args):
-        return False
+    def find_same(self, *args):
+        return None
 
-    def replace_document(self, *args):
+    def save_document(self, *args):
         self.saved.append(args)
+        return 7
 
-    def search(self, collection_id, vector):
+    def unready(self, collection_id):
+        return self.not_ready
+
+    def search(self, collection_id, vector, limit=5):
         self.searched.append(collection_id)
         return self.hits
 
@@ -108,7 +113,7 @@ def test_no_model_call_without_documents(fakes, collection_id, status, no_databa
 def test_upload_chunks_and_saves(fakes):
     files = {"file": ("policy.md", b"# Leave\nEveryone gets 20 days.")}
     response = client.post("/collections/1/documents", files=files)
-    assert response.json() == {"name": "policy.md", "chunks": 1, "unchanged": False}
+    assert response.json() == {"id": 7, "name": "policy.md", "chunks": 1, "ready": 0, "unchanged": False}
     assert len(fakes[0].saved) == 1
 
 
@@ -178,3 +183,42 @@ def test_comments_in_code_blocks_are_not_headings():
     sections = extract("a.md", text)
     assert [s.label for s in sections] == ["Setup", "Next"]
     assert "# install deps" in sections[0].text
+
+
+def indexing(fakes, total, embedder=None):
+    """A document with "total" chunks that remembers what has been embedded."""
+    done: list = []
+    fake = fakes[0]
+    fake.progress = lambda i: {"id": i, "name": "a.md", "chunks": total, "ready": len(done)} if i == 7 else None
+    fake.pending_chunks = lambda i, limit: [
+        {"id": n, "heading": "", "content": "x"} for n in range(len(done), min(total, len(done) + limit))
+    ]
+    fake.save_vectors = lambda document_id, vectors: done.extend(vectors)
+    if embedder:
+        app.dependency_overrides[get_embedder] = lambda: embedder
+
+
+def test_processing_goes_batch_by_batch_until_ready(fakes):
+    indexing(fakes, total=90)
+    assert [client.post("/documents/7/process").json()["ready"] for _ in range(4)] == [40, 80, 90, 90]
+
+
+def test_rate_limit_keeps_the_progress_made(fakes):
+    class Limited(FakeEmbedder):
+        def embed_documents(self, texts):
+            raise RateLimited("slow down")
+
+    indexing(fakes, total=10, embedder=Limited())
+    assert client.post("/documents/7/process").status_code == 429
+
+
+def test_processing_an_unknown_document(fakes):
+    indexing(fakes, total=1)
+    assert client.post("/documents/8/process").status_code == 404
+
+
+def test_answer_reports_documents_not_searched(fakes):
+    fakes[0].hits = [{"document": "a", "heading": "", "content": "b"}]
+    fakes[0].not_ready = ["big.pdf"]
+    body = client.post("/ask", json={"question": "q", "collection_id": 1}).json()
+    assert body["not_searched"] == ["big.pdf"]

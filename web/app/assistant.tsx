@@ -10,7 +10,7 @@ import PromptDrawer from "./prompt-drawer";
 import Sidebar from "./sidebar";
 import SignIn from "./sign-in";
 import Thread from "./thread";
-import { Catalog, Collection, errorFrom, Turn } from "./types";
+import { Catalog, citedNumbers, Collection, errorFrom, Turn } from "./types";
 
 // The screen lives in the address (#project/1), so Back and refresh work
 function subscribe(onChange: () => void) {
@@ -43,12 +43,19 @@ export default function Assistant() {
     return () => window.removeEventListener(SIGNED_OUT, signedOut);
   }, []);
   const [opened, setOpened] = useState<(OpenDoc & { route: string }) | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
 
   const project = projects?.find((p) => `project/${p.id}` === route) ?? null;
   const chatting = route === "general" || project !== null;
   // A document belongs to the project it was opened from
   const openDoc = opened?.route === route && project ? opened : null;
   const thread = turns[route] ?? [];
+  // One panel on the right at a time: a document, or this project's history
+  const showHistory = historyOpen && admin && project !== null && !openDoc;
+  // Documents the latest answer here actually cited, to mark them in the sidebar
+  const last = thread.findLast((t) => t.answer !== undefined);
+  const cited = citedNumbers(last?.answer ?? "");
+  const usedIds = new Set(last?.sources?.filter((_, i) => cited.has(i + 1)).map((s) => s.document_id));
   const loading = thread.some((t) => t.answer === undefined && !t.error);
   const savedPrompt = project?.system_prompt ?? catalog?.default_system_prompt ?? "";
   const edited: string | undefined = edits[route];
@@ -80,6 +87,7 @@ export default function Assistant() {
 
   function open(doc: OpenDoc) {
     setOpened({ ...doc, route });
+    setHistoryOpen(false);
     setFilesOpen(false);
   }
 
@@ -92,14 +100,14 @@ export default function Assistant() {
     });
   }
 
-  async function savePrompt() {
+  async function savePrompt(evalRunId: number) {
     if (!project) return;
     setSaveError("");
     try {
       const response = await apiFetch(`/api/collections/${project.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ system_prompt: systemPrompt }),
+        body: JSON.stringify({ system_prompt: systemPrompt, eval_run_id: evalRunId }),
       });
       if (!response.ok) return setSaveError(await errorFrom(response));
       await loadProjects();
@@ -134,7 +142,7 @@ export default function Assistant() {
       const seconds = ((performance.now() - started) / 1000).toFixed(1);
       if (!response.ok) return update({ error: await errorFrom(response) });
       const body = await response.json();
-      update({ answer: body.answer, sources: body.sources, meta: body, seconds });
+      update({ answer: body.answer, sources: body.sources, not_searched: body.not_searched, reranked: body.reranked, meta: body, seconds });
     } catch {
       update({ error: "Request failed. Is the web server running?" });
     } finally {
@@ -168,6 +176,19 @@ export default function Assistant() {
               Files
             </button>
           )}
+          {admin && project && (
+            <button
+              type="button"
+              onClick={() => {
+                setOpened(null);
+                setHistoryOpen(!showHistory);
+              }}
+              aria-expanded={showHistory}
+              className={`rounded-lg border border-line px-3 py-1 ${showHistory ? "bg-accent text-white" : ""}`}
+            >
+              History
+            </button>
+          )}
           {admin && (
             <a href="#usage" className={`rounded-lg border border-line px-3 py-1 ${route === "usage" ? "bg-accent text-white" : ""}`}>
               Usage
@@ -196,6 +217,7 @@ export default function Assistant() {
               key={project.id}
               project={project}
               canEdit={admin}
+              usedIds={usedIds}
               openId={openDoc?.id}
               onOpen={open}
               onRemoved={(id) => setOpened((current) => (current?.id === id ? null : current))}
@@ -205,7 +227,7 @@ export default function Assistant() {
           </aside>
         )}
 
-        <div className={`min-w-0 flex-1 flex-col ${openDoc ? "hidden lg:flex" : "flex"}`}>
+        <div className={`min-w-0 flex-1 flex-col ${openDoc || showHistory ? "hidden lg:flex" : "flex"}`}>
           <main className="min-h-0 flex-1 overflow-y-auto">
             {chatting ? (
               <div className="mx-auto h-full max-w-3xl px-4 py-6">
@@ -249,6 +271,23 @@ export default function Assistant() {
         </div>
 
         {openDoc && <DocPanel doc={openDoc} onClose={() => setOpened(null)} />}
+        {showHistory && (
+          <aside
+            aria-label={`History: ${project.name}`}
+            className="flex min-w-0 flex-1 flex-col border-l border-line bg-surface lg:w-96 lg:flex-none"
+          >
+            <div className="flex items-center justify-between border-b border-line px-3 py-2 text-sm">
+              <h2 className="font-medium">History</h2>
+              <button type="button" onClick={() => setHistoryOpen(false)} aria-label="Close history" className="px-1 text-muted">
+                ✕
+              </button>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto bg-background p-3">
+              {/* key: don't show the last project's list while loading */}
+              <History key={project.id} projectId={project.id} version={version} onOpen={open} narrow />
+            </div>
+          </aside>
+        )}
       </div>
 
       <SignIn
@@ -265,6 +304,7 @@ export default function Assistant() {
         value={systemPrompt}
         fallback={savedPrompt}
         collection={project?.name}
+        projectId={project?.id}
         readOnly={!admin}
         onChange={setEdit}
         onSave={savePrompt}

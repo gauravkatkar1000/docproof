@@ -82,7 +82,12 @@ export default function Thread({ turns, project, onPick, onOpen }: Props) {
           {turn.answer !== undefined ? (
             <>
               <Markdown text={turn.answer} />
-              <Sources sources={turn.sources ?? []} onOpen={onOpen} />
+              <Sources sources={turn.sources ?? []} answer={turn.answer} reranked={turn.reranked} onOpen={onOpen} />
+              {turn.not_searched && turn.not_searched.length > 0 && (
+                <p className="text-xs text-amber-600">
+                  Not searched because not ready: {turn.not_searched.join(", ")}
+                </p>
+              )}
             </>
           ) : turn.error ? (
             <div className="rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm">
