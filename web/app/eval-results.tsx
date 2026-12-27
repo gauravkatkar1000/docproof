@@ -50,7 +50,8 @@ export default function EvalResults({ project }: { project: Collection }) {
 
   return (
     <div className="flex flex-col gap-5 text-sm">
-      {project.demo && (
+      {/* true of the demo: its prompt and settings were tuned on its own test cases */}
+      {project.name === "HR Policies" && (
         <p className="rounded-xl border border-amber-600/50 p-3">
           The prompt, search settings and grader were tuned against these same {latest.total} cases, so read the score as
           optimistic. It doesn&apos;t measure accuracy on new questions.

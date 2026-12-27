@@ -38,9 +38,9 @@ function toggle(sections: Sections, document: string, heading: string): Sections
   return next;
 }
 
-type CasesProps = { projectId: number; canEdit: boolean; canDelete: boolean };
+type CasesProps = { projectId: number; canEdit: boolean };
 
-export default function EvalCases({ projectId, canEdit, canDelete }: CasesProps) {
+export default function EvalCases({ projectId, canEdit }: CasesProps) {
   const url = `/api/collections/${projectId}/eval-cases`;
   const [data, setData] = useState<Data | null>(null);
   const [editing, setEditing] = useState<{ index: number; draft: Case } | null>(null); // index -1 = new
@@ -179,7 +179,7 @@ export default function EvalCases({ projectId, canEdit, canDelete }: CasesProps)
             + Add case
           </button>
         )}
-        {canDelete && data.source === "project" && (
+        {canEdit && data.source === "project" && (
           <button type="button" onClick={() => send("DELETE")} className={button}>
             Reset to file
           </button>
@@ -197,7 +197,7 @@ export default function EvalCases({ projectId, canEdit, canDelete }: CasesProps)
                 <button type="button" onClick={() => setEditing({ index, draft: c })} aria-label={`Edit ${c.id}`} className={button}>
                   Edit
                 </button>
-                {canDelete && (
+                {canEdit && (
                   <button
                     type="button"
                     aria-label={`Delete ${c.id}`}

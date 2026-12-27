@@ -139,27 +139,26 @@ describe("sign in", () => {
 });
 
 describe("project list", () => {
-  it("shows projects, and lets anyone create one", () => {
-    const { rerender } = render(<Projects projects={null} onCreated={async () => {}} />);
+  it("shows projects, and creating only to the admin", () => {
+    const { rerender } = render(<Projects projects={null} canEdit={false} onCreated={async () => {}} />);
     expect(screen.getByText("Loading...")).toBeInTheDocument();
-    rerender(<Projects projects={[project]} onCreated={async () => {}} />);
+    rerender(<Projects projects={[project]} canEdit={false} onCreated={async () => {}} />);
     expect(screen.getByRole("link", { name: /HR\s*2 documents/ })).toHaveAttribute("href", "#project/1");
-    expect(screen.getByRole("textbox", { name: "New project name" })).toBeInTheDocument();
+    expect(screen.queryByRole("textbox")).toBeNull();
   });
 
   it("creates a project and shows a refusal", async () => {
-    fakeApi({ "POST /api/collections": [{ status: 409, body: { detail: "Taken." } }, { status: 201, body: { id: 5, key: "k5" } }] });
+    fakeApi({ "POST /api/collections": [{ status: 409, body: { detail: "Taken." } }, { status: 201, body: { id: 5 } }] });
     const created = vi.fn(async () => {});
-    render(<Projects projects={[]} onCreated={created} />);
+    render(<Projects projects={[]} canEdit onCreated={created} />);
     await userEvent.type(screen.getByRole("textbox"), "New{Enter}");
     expect(await screen.findByText("Taken.")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Create" }));
     await waitFor(() => expect(created).toHaveBeenCalledWith(5));
-    expect(JSON.parse(localStorage.getItem("project-keys")!)).toEqual({ 5: "k5" });
   });
 
   it("says when the server is down", async () => {
-    render(<Projects projects={[]} onCreated={async () => {}} />);
+    render(<Projects projects={[]} canEdit onCreated={async () => {}} />);
     await userEvent.type(screen.getByRole("textbox"), "New{Enter}");
     expect(await screen.findByText(/Could not create the project/)).toBeInTheDocument();
   });
@@ -215,7 +214,7 @@ describe("eval details", () => {
 
 describe("intro", () => {
   it("links to the demo and its results, and to the code", () => {
-    render(<Projects projects={[{ ...project, demo: true }]} onCreated={async () => {}} />);
+    render(<Projects projects={[{ ...project, name: "HR Policies" }]} canEdit={false} onCreated={async () => {}} />);
     expect(screen.getByRole("heading", { name: "Ask your documents. Check every answer." })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Try the HR demo" })).toHaveAttribute("href", "#project/1");
     expect(screen.getByRole("link", { name: "See the eval results" })).toHaveAttribute("href", "#evals/1");

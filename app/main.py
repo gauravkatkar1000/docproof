@@ -8,13 +8,12 @@ from uuid import UUID
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from pydantic import BaseModel, StringConstraints
 
-from app.access import visitor_id
 from app.auth import is_admin
 from app.config import ProviderName, Settings, get_settings
 from app.conversation import MAX_FOLLOWUPS, earlier, search_text
 from app.embeddings import GeminiEmbedder, get_embedder
 from app.knowledge import KnowledgeStore, get_knowledge
-from app.limits import Caps, Limiter, client_id, get_limiter
+from app.limits import Caps, Limiter, client_id, get_limiter, visitor_id
 from app.models import MODELS, cost_usd, find_model
 from app.prompts import with_rules, with_sources
 from app.rerank import CANDIDATES, Reranker, get_reranker
@@ -141,7 +140,10 @@ def list_providers(settings: Annotated[Settings, Depends(get_settings)]) -> Prov
 LIMIT_MESSAGES = {
     "per_minute": "Too many questions. Wait a minute and try again.",
     "per_day": "You've reached today's question limit for this demo.",
-    "total_per_day": "This demo has reached its daily limit. Try again tomorrow.",
+    "total_per_day": (
+        "DocProof has answered all its questions for today. It runs on free AI quotas, "
+        "so please come back tomorrow."
+    ),
 }
 
 

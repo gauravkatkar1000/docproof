@@ -4,6 +4,7 @@ from fastapi.testclient import TestClient
 
 from app.config import Settings, get_settings
 from app.knowledge import get_knowledge
+from app.limits import visitor_id
 from app.main import app
 from app.providers import Reply, get_provider_factory
 from app.store import get_store
@@ -53,13 +54,20 @@ def fakes():
 @pytest.mark.parametrize(
     "method, path",
     [
+        ("post", "/collections"),
+        ("patch", "/collections/1"),
         ("delete", "/collections/1"),
+        ("post", "/collections/1/documents"),
+        ("post", "/documents/1/process"),
         ("delete", "/documents/1"),
+        ("put", "/collections/1/eval-cases"),
+        ("post", "/collections/1/evals"),
+        ("post", "/evals/1/next"),
         ("delete", "/collections/1/eval-cases"),
         ("get", "/admin/check"),
     ],
 )
-def test_only_the_admin_can_delete(method, path):
+def test_only_the_admin_can_change_anything(method, path):
     assert visitor.request(method, path).status_code == 401
     assert visitor.request(method, path, headers={"X-Admin-Password": "guess"}).status_code == 401
 
@@ -114,7 +122,7 @@ def test_anyone_can_try_other_instructions_on_their_own_question():
 
 
 def test_groq_can_answer_but_searching_still_needs_gemini():
-    app.dependency_overrides[get_settings] = lambda: Settings(_env_file=None, gemini_api_key="", groq_api_key="x")
+    app.dependency_overrides[get_settings] = lambda: Settings(_env_file=None, gemini_api_key="", groq_api_key="x", groq_enabled=True)
     response = ask(provider="groq")
     assert response.status_code == 400 and "Gemini API key" in response.json()["detail"]
 
@@ -132,3 +140,25 @@ def test_history_can_be_limited_to_one_collection():
     assert visitor.get("/requests?collection_id=3", headers=headers).status_code == 200
     assert visitor.get("/requests", headers=headers).status_code == 200
     assert asked == [3, None]
+
+
+def test_a_visitor_sees_only_their_own_history():
+    seen = []
+
+    class Store:
+        def recent(self, limit, collection_id=None, visitor=None):
+            seen.append(visitor)
+            return {"requests": 0, "input_tokens": 0, "output_tokens": 0, "cost_usd": 0}, []
+
+    app.dependency_overrides[get_store] = Store
+    browser = "0f8b2c1e-1111-2222-3333-444455556666"
+    for headers in ({"X-Visitor-Key": browser}, None, {"X-Visitor-Key": "guess"}, admin):
+        assert visitor.get("/requests", headers=headers).status_code == 200
+    assert seen == [visitor_id(browser), "", "", None]
+
+
+def test_the_daily_limit_for_everyone_says_so_kindly():
+    app.dependency_overrides[get_settings] = lambda: Settings(_env_file=None, gemini_api_key="x", visitor_total_per_day=1)
+    ask(headers={"X-Forwarded-For": "10.0.0.1"})
+    refused = ask(headers={"X-Forwarded-For": "10.0.0.2"})
+    assert refused.status_code == 429 and "come back tomorrow" in refused.json()["detail"]

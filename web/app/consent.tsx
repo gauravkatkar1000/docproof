@@ -17,7 +17,7 @@ export default function Consent({ onAgree, waiting }: Props) {
       <span>
         {waiting && <strong className="block">Tick this box to send: &ldquo;{waiting}&rdquo;</strong>}
         I understand my questions and answers are saved, can be read by the site owner, and are sent to
-        AI providers (Google, Groq, Cohere). I won&apos;t enter personal or confidential information.
+        AI providers (Google, Cohere). I won&apos;t enter personal or confidential information.
       </span>
     </label>
   );

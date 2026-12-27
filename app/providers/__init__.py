@@ -11,10 +11,10 @@ __all__ = [
 
 
 def available_providers(settings: Settings) -> list[ProviderName]:
-    """Only the providers that have an API key."""
+    """Only the providers that have an API key and are switched on."""
     keys: dict[ProviderName, str] = {
         "gemini": settings.gemini_api_key,
-        "groq": settings.groq_api_key,
+        "groq": settings.groq_api_key if settings.groq_enabled else "",
     }
     return [name for name, key in keys.items() if key]
 

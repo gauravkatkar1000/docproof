@@ -54,6 +54,7 @@ export default function Composer(props: Props) {
       <div className="flex flex-wrap items-center gap-2">
         {catalog && (
           <>
+            {catalog.available.length > 1 && (
             <select
               aria-label="Provider"
               value={provider}
@@ -70,6 +71,7 @@ export default function Composer(props: Props) {
                 </option>
               ))}
             </select>
+            )}
             <select
               aria-label="Model"
               value={choice}

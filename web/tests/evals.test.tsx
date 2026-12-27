@@ -22,7 +22,7 @@ const START = "POST /api/collections/1/evals";
 const CASES = "/api/collections/1/eval-cases";
 
 const show = (onSaved = vi.fn(async () => {})) => {
-  render(<Evals project={project} catalog={catalog} onSaved={onSaved} canEdit canDelete onCopied={async () => {}} />);
+  render(<Evals project={project} catalog={catalog} onSaved={onSaved} admin />);
   return onSaved;
 };
 
@@ -108,7 +108,7 @@ const data = (cases: object[], source = "file") => ({
 
 async function cases(replies: object) {
   const api = fakeApi({ [`GET ${CASES}`]: { body: data([one]) }, ...replies });
-  render(<EvalCases projectId={1} canEdit canDelete />);
+  render(<EvalCases projectId={1} canEdit />);
   await screen.findByText("Cash gift?");
   return api;
 }
@@ -192,7 +192,7 @@ describe("results for visitors", () => {
         body: [run(1, [result("old miss", false), result("older miss", false)]), run(2, [result("good one", true), result("bad one", false)])],
       },
     });
-    render(<Evals project={{ ...project, demo: true }} catalog={catalog} onSaved={async () => {}} canEdit={false} canDelete={false} onCopied={async () => {}} />);
+    render(<Evals project={{ ...project, name: "HR Policies" }} catalog={catalog} onSaved={async () => {}} admin={false} />);
     expect(await screen.findByText("1 of 2")).toBeInTheDocument();
     expect(screen.getByText(/tuned against these same 2 cases/)).toBeInTheDocument();
     const text = document.body.textContent!;

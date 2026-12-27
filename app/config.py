@@ -19,6 +19,7 @@ class Settings(BaseSettings):
     gemini_api_key: str = ""
     gemini_model: str = "gemini-3.5-flash-lite"  # default; see app/models.py
 
+    groq_enabled: bool = False  # off: its free limit is reached often and requests fail
     groq_api_key: str = ""
     groq_model: str = "openai/gpt-oss-120b"
 
@@ -32,9 +33,6 @@ class Settings(BaseSettings):
     visitor_per_minute: int = 5
     visitor_per_day: int = 30
     visitor_total_per_day: int = 300  # keeps the free quota from being used up
-    # Shared by all visitors, to protect the free plans and the database size
-    visitor_projects_per_day: int = 10  # created or copied
-    visitor_uploads_per_day: int = 10  # files
 
 
 @lru_cache  # read the settings once, then reuse them

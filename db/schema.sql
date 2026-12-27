@@ -102,9 +102,6 @@ ALTER TABLE eval_runs ADD COLUMN IF NOT EXISTS active_at timestamptz;
 ALTER TABLE requests ADD COLUMN IF NOT EXISTS session_id uuid;
 CREATE INDEX IF NOT EXISTS requests_session ON requests (session_id);
 
--- Hash of the key held by the browser that created a project; NULL means only the admin can change it
-ALTER TABLE collections ADD COLUMN IF NOT EXISTS owner_key text;
-
 -- Which browser asked (a hash of its random id), so visitors see only their own history
 ALTER TABLE requests ADD COLUMN IF NOT EXISTS visitor text;
 CREATE INDEX IF NOT EXISTS requests_visitor ON requests (visitor);

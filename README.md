@@ -12,9 +12,8 @@ Visitors get a few questions a day, because it runs on free model quotas.
 ## What works today
 
 - Separate projects (collections in the API), each with its own documents and instructions
-- No sign-up: anyone can create a project, and only that browser can change its files and test
-  cases. Only the admin deletes, runs evals and saves instructions. The HR demo is view only,
-  with **Make my own copy**
+- No sign-up: visitors ask, read and browse the eval results. Only the admin creates projects,
+  uploads or deletes files, edits test cases, runs evals and saves instructions
 - Each browser sees its own question history; the admin sees everyone's
 - Open any uploaded file beside the chat; DOCX is shown as a preview
 - Click a citation such as [1] to open the document at that section, highlighted (DOCX and
@@ -34,7 +33,8 @@ Visitors get a few questions a day, because it runs on free model quotas.
 - Follow-up questions: a chat remembers its earlier turns, for up to 3 follow-ups
 - First-time visitors agree that their questions are saved before they can ask
 - Ask from a chat-style web page or through the API
-- Choose the provider (Gemini or Groq) and model
+- Choose the model. Groq support is in the code but switched off (`GROQ_ENABLED`): its free
+  limit was reached often and requests failed
 - Edit the system prompt; the rules to answer only from the documents are always added
 - Every request is saved with its tokens, latency and cost at paid-tier prices
 - Clear errors for bad input, rate limits, provider failures and timeouts
@@ -99,7 +99,7 @@ Two Vercel projects from this repository, and a separate Neon branch for product
    parent's data. Use its pooled connection string.
 2. **API project:** root directory `./`. Vercel finds FastAPI in `app/main.py`. Set
    `DATABASE_URL`, `GEMINI_API_KEY`, `ADMIN_PASSWORD` (a new one), and optionally
-   `GROQ_API_KEY`, `COHERE_API_KEY` and `VISITOR_TOTAL_PER_DAY`.
+   `COHERE_API_KEY` and `VISITOR_TOTAL_PER_DAY`.
 3. **Web project:** root directory `web`. Set `API_URL` to the API project's address before
    building, then redeploy if it changes.
 
@@ -120,6 +120,7 @@ database, and the web lint, tests and build, on every push and pull request. Ver
 | `DATABASE_URL` | Yes | Neon connection string (use the pooled one) |
 | `GEMINI_API_KEY` | For Gemini | |
 | `GROQ_API_KEY` | For Groq | |
+| `GROQ_ENABLED` | No | `false`; set `true` to offer Groq again |
 | `COHERE_API_KEY` | No | Turns on reranking. Without it, vector search order is used |
 | `COHERE_RERANK_MODEL` | No | `rerank-v5.0-fast` |
 | `ADMIN_PASSWORD` | For changes | Sent as `X-Admin-Password`. If empty, nothing can be changed |
@@ -183,9 +184,7 @@ TEST_DATABASE_URL=postgresql://postgres:test@localhost:5433/postgres pytest test
 
 ## API
 
-Routes marked **admin** need the `X-Admin-Password` header. Routes marked **owner** need the
-project's key in `X-Project-Keys` (comma-separated), or the admin password. Creating or copying
-a project returns that key once.
+Routes marked **admin** need the `X-Admin-Password` header.
 
 | Route | Does |
 |---|---|
@@ -195,8 +194,7 @@ a project returns that key once.
 | `GET /requests` | Totals and recent requests for your `X-Visitor-Key` (admin: all); `?collection_id=` for one project |
 | `GET /admin/check` | 204 if the password is right (**admin**) |
 | `GET /collections` | List collections |
-| `POST /collections` | Create one; returns its `key` |
-| `POST /collections/{id}/copy` | Copy a demo project, without embedding it again |
+| `POST /collections` | Create one (**admin**) |
 | `PATCH /collections/{id}` | Save instructions, needs `eval_run_id` (**admin**) |
 | `DELETE /collections/{id}` | Delete (**admin**) |
 | `POST /collections/{id}/evals` | Start a run: `system_prompt`, optional `mode`, `rerank`, `limit`, `model` (**admin**) |
@@ -204,15 +202,16 @@ a project returns that key once.
 | `GET /collections/{id}/eval-results` | Full runs with their cases, for the results page |
 | `POST /evals/{id}/next` | Run the next test case (**admin**) |
 | `GET /collections/{id}/eval-cases` | Test cases |
-| `PUT /collections/{id}/eval-cases` | Edit them; only the admin can remove one (**owner**) |
+| `PUT /collections/{id}/eval-cases` | Edit them (**admin**) |
 | `DELETE /collections/{id}/eval-cases` | Reset to the file (**admin**) |
 | `GET /collections/{id}/documents` | List documents |
-| `POST /collections/{id}/documents` | Upload, up to 4 MB and 300 chunks; only the admin can replace a file (**owner**) |
-| `POST /documents/{id}/process` | Embed the next 40 chunks; repeat until `ready` equals `chunks` (**owner**) |
+| `POST /collections/{id}/documents` | Upload, up to 4 MB and 300 chunks; a new version replaces the old (**admin**) |
+| `POST /documents/{id}/process` | Embed the next 40 chunks; repeat until `ready` equals `chunks` (**admin**) |
 | `GET /documents/{id}/file` | View the uploaded file (`?download=1` to save it, `?section=` to highlight one) |
 | `DELETE /documents/{id}` | Remove a document (**admin**) |
 
-Visitors share a daily allowance, set in `app/config.py`: 10 new projects and 10 uploads.
+All visitors together get `VISITOR_TOTAL_PER_DAY` questions in 24 hours, after which they are
+told to come back tomorrow. The admin isn't limited.
 
 Send the same `session_id` (a UUID) to ask follow-ups; a fifth question returns 409.
 Search uses the earlier questions too, and the evals don't cover follow-ups yet.
@@ -225,7 +224,6 @@ A `system_prompt` sent with a question applies to that question only.
 |---|---|
 | 400 | Blocked or unknown model, a provider without a key, or an empty collection |
 | 401 | Missing or wrong admin password |
-| 403 | Not this project's owner, something only the admin may do, or a daily allowance is used up |
 | 404 | Unknown collection or document |
 | 409 | Collection name already taken |
 | 413 | File or document too large |
@@ -247,7 +245,6 @@ A `system_prompt` sent with a question applies to that question only.
 | `app/timing.py` | Times each step of an answer |
 | `app/store.py` | SQL for the request log |
 | `app/db.py` | Pooled database connections |
-| `app/access.py` | Project keys: who may change what |
 | `app/auth.py`, `app/limits.py` | Admin password and request limits |
 | `app/viewer.py` | Safe display of uploaded files |
 | `app/evaluation.py`, `app/evals/` | Grading, and each project's test questions |
@@ -262,8 +259,7 @@ To add a provider, write a class with `model` and `generate()`, add it in
 
 ## Known limits
 
-- No user accounts. A project key identifies a browser: clear its data, or use another device,
-  and that project becomes view only there.
+- No user accounts: one shared admin password.
 - Nothing is private. Everyone can see every project and read its files.
 - Per-visitor limits use the forwarded IP address, which can be faked. The shared daily
   limit is the real protection. A flood of wrong passwords can lock the admin out

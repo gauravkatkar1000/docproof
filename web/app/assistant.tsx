@@ -4,8 +4,6 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { apiFetch, forgetPassword, savedPassword, SIGNED_OUT, signIn } from "./admin";
 import Composer from "./composer";
 import Consent, { CONSENT_KEY } from "./consent";
-import CopyButton from "./copy-button";
-import { ownsProject } from "./keys";
 import DocPanel, { OpenDoc } from "./doc-panel";
 import Evals from "./evals";
 import { ChatFull, FollowupCounter } from "./followups";
@@ -58,7 +56,6 @@ export default function Assistant() {
 
   const project = projects?.find((p) => `project/${p.id}` === route) ?? null;
   const evalsFor = projects?.find((p) => `evals/${p.id}` === route) ?? null;
-  const canEdit = (p: Collection) => admin || ownsProject(p.id);
   const chatting = project !== null;
   // A document belongs to the project it was opened from
   const openDoc = opened?.route === route && project ? opened : null;
@@ -182,11 +179,6 @@ export default function Assistant() {
     }
   }
 
-  async function copied(id: number) {
-    await loadProjects();
-    window.location.hash = `project/${id}`;
-  }
-
   function newChat() {
     setTurns((all) => ({ ...all, [route]: [] }));
     setSessions((all) => {
@@ -281,17 +273,14 @@ export default function Assistant() {
             <Sidebar
               key={project.id}
               project={project}
-              canEdit={canEdit(project)}
-              canDelete={admin}
+              canEdit={admin}
               usedIds={usedIds}
               openId={openDoc?.id}
               onOpen={open}
               onRemoved={(id) => setOpened((current) => (current?.id === id ? null : current))}
               onChanged={loadProjects}
               onDeleted={() => (window.location.hash = "")}
-            >
-              {project.demo && <CopyButton key={project.id} projectId={project.id} onCopied={copied} />}
-            </Sidebar>
+            />
             </div>
           </aside>
         )}
@@ -308,9 +297,7 @@ export default function Assistant() {
                 project={evalsFor}
                 catalog={catalog}
                 onSaved={loadProjects}
-                canEdit={canEdit(evalsFor)}
-                canDelete={admin}
-                onCopied={copied}
+                admin={admin}
               />
             ) : route === "usage" ? (
               <div className="mx-auto max-w-3xl px-4 py-6">
@@ -318,6 +305,7 @@ export default function Assistant() {
               </div>
             ) : (
               <Projects
+                canEdit={admin}
                 projects={projects}
                 onCreated={async (id) => {
                   await loadProjects();

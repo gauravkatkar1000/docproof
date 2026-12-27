@@ -13,7 +13,7 @@ function show(props = {}) {
   const handlers = {
     onOpen: vi.fn(), onRemoved: vi.fn(), onDeleted: vi.fn(), onChanged: vi.fn(async () => {}),
   };
-  const view = render(<Sidebar project={project} canEdit canDelete usedIds={new Set()} {...handlers} {...props} />);
+  const view = render(<Sidebar project={project} canEdit usedIds={new Set()} {...handlers} {...props} />);
   return { ...handlers, ...view };
 }
 
@@ -31,7 +31,7 @@ describe("document list", () => {
 
   it("lets visitors open but not change", async () => {
     fakeApi({ [LIST]: { body: [doc(1)] } });
-    const { onOpen } = show({ canEdit: false, canDelete: false });
+    const { onOpen } = show({ canEdit: false });
     await userEvent.click(await screen.findByRole("button", { name: "a.md" }));
     expect(onOpen).toHaveBeenCalledWith({ id: 3, name: "a.md" });
     expect(screen.queryByText("Resume")).toBeNull();

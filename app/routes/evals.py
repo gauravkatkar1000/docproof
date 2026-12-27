@@ -7,7 +7,6 @@ from typing import Annotated, Callable, Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, StringConstraints
 
-from app.access import Caller, get_caller
 from app.auth import require_admin
 from app.config import ProviderName, Settings, get_settings
 from app.embeddings import GeminiEmbedder, get_embedder
@@ -23,8 +22,7 @@ from app.rerank import Reranker, get_reranker
 from app.routes.collections import PromptUpdate
 
 logger = logging.getLogger(__name__)
-router = APIRouter()  # anyone can look; editing cases needs the project's key; running is admin only
-Who = Annotated[Caller, Depends(get_caller)]
+router = APIRouter()  # anyone can look; changing and running are admin only
 Knowledge = Annotated[KnowledgeStore, Depends(get_knowledge)]
 Evals = Annotated[EvalStore, Depends(get_eval_store)]
 Config = Annotated[Settings, Depends(get_settings)]
@@ -174,15 +172,12 @@ def get_cases(collection_id: int, knowledge: Knowledge) -> CaseList:
     return case_list(find_collection(knowledge, collection_id), knowledge)
 
 
-@router.put("/collections/{collection_id}/eval-cases")
-def save_cases(collection_id: int, update: Cases, knowledge: Knowledge, caller: Who) -> CaseList:
-    collection = find_collection(knowledge, collection_id)
-    caller.require_owner(collection_id, knowledge)
+@router.put("/collections/{collection_id}/eval-cases", dependencies=[Depends(require_admin)])
+def save_cases(collection_id: int, update: Cases, knowledge: Knowledge) -> CaseList:
+    find_collection(knowledge, collection_id)
     ids = [case.id for case in update.cases]
     if len(ids) != len(set(ids)):
         raise HTTPException(400, "Each test case needs its own ID.")
-    if not caller.admin and {c["id"] for c in cases_for(collection)} - set(ids):
-        raise HTTPException(403, "Only the admin can delete test cases.")
     knowledge.set_eval_cases(collection_id, [case.model_dump() for case in update.cases])
     return case_list(find_collection(knowledge, collection_id), knowledge)
 

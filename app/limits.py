@@ -10,6 +10,13 @@ from app.config import get_settings
 from app.db import connect
 
 
+def visitor_id(header: str | None) -> str | None:
+    """The browser's random id, hashed. Too short to be random means it is ignored."""
+    if not header or len(header) < 20:
+        return None
+    return hashlib.sha256(header.encode()).hexdigest()
+
+
 def client_id(request: Request) -> str:
     # Behind a proxy the socket address is the proxy's, so read the forwarded one.
     # A caller can fake this header, so every limit also has a cap for everyone.

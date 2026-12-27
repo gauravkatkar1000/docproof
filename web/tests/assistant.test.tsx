@@ -45,32 +45,14 @@ describe("visitor", () => {
     expect(sent.headers.has("X-Admin-Password")).toBe(false);
   });
 
-  it("sees history but cannot change or delete the demo", async () => {
-    api({ "GET /api/collections": { body: [{ ...project, demo: true }] } });
+  it("sees history but cannot upload, change or delete", async () => {
+    api();
     await open("project/1");
     await screen.findByText("leave.md");
     expect(screen.getByRole("button", { name: "History" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Usage" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Remove|Delete/ })).toBeNull();
     expect(screen.queryByText("+ Add documents")).toBeNull();
-  });
-
-  it("copies the demo and can then change the copy, but not delete it", async () => {
-    const copy = { ...project, id: 2, name: "HR copy" };
-    const server = api({
-      "GET /api/collections": [{ body: [{ ...project, demo: true }] }, { body: [{ ...project, demo: true }, copy] }],
-      "POST /api/collections/1/copy": { status: 201, body: { ...copy, key: "secret" } },
-      "GET /api/collections/2/documents": { body: [{ id: 8, name: "leave.md", chunks: 1, ready: 1 }] },
-    });
-    await open("project/1");
-    await userEvent.click(await screen.findByRole("button", { name: "Make my own copy" }));
-    expect(await screen.findByText("+ Add documents")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Remove|Delete/ })).toBeNull();
-    const last = server.calls.findLast((c) => c.key === "POST /api/collections/1/copy")!;
-    expect(last.headers.has("X-Admin-Password")).toBe(false);
-    await ask("q");
-    await waitFor(() => expect(server.keys()).toContain("POST /api/ask"));
-    expect(server.calls.find((c) => c.key === "POST /api/ask")!.headers.get("X-Project-Keys")).toBe("secret");
   });
 
   it("sees the reason when a question fails", async () => {
@@ -174,7 +156,7 @@ describe("consent and follow-ups", () => {
 });
 
 describe("sample questions", () => {
-  const hr = { ...project, name: "HR Policies", demo: true };
+  const hr = { ...project, name: "HR Policies" };
 
   it("sends a clicked sample once the box is ticked", async () => {
     localStorage.removeItem("consent");

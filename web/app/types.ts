@@ -33,7 +33,7 @@ export const PROVIDER_NAMES: Record<string, string> = { gemini: "Gemini", groq: 
 // Costs are tiny, so two decimals would show $0.00
 export const usd = (value: number) => `$${value.toFixed(6)}`;
 
-export type Collection = { id: number; name: string; system_prompt: string; documents: number; demo?: boolean };
+export type Collection = { id: number; name: string; system_prompt: string; documents: number };
 export type Source = { document_id?: number | null; document: string; heading: string; excerpt: string };
 
 // FastAPI sends a string for our errors and a list for validation errors

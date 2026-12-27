@@ -1,4 +1,4 @@
-import { projectKeys, visitorKey } from "./keys";
+import { visitorKey } from "./keys";
 
 // The password is kept for this browser tab only, and sent with admin requests
 const KEY = "admin-password";
@@ -13,8 +13,6 @@ export async function apiFetch(url: string, init: RequestInit = {}): Promise<Res
   const password = savedPassword();
   if (password) headers.set("X-Admin-Password", password);
   headers.set("X-Visitor-Key", visitorKey());
-  const keys = projectKeys();
-  if (keys) headers.set("X-Project-Keys", keys); // proves which projects this browser made
   const response = await fetch(url, { ...init, headers });
   // The password changed on the server: stop sending the old one
   if (password && response.status === 401) {

@@ -1,4 +1,4 @@
-"""Collections and their documents. Anyone can read and create; app/access.py says who may change."""
+"""Collections and their documents. Anyone can read; changes need the admin password."""
 import hashlib
 import logging
 from datetime import datetime
@@ -7,10 +7,9 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Response, UploadFile
 from pydantic import BaseModel, StringConstraints
 
-from app.access import Caller, get_caller, hash_key, new_key
 from app.auth import require_admin
 from app.embeddings import GeminiEmbedder, get_embedder
-from app.evaluation import EvalStore, baseline, cases_for, compare, get_eval_store, is_current
+from app.evaluation import EvalStore, baseline, compare, get_eval_store, is_current
 from app.ingest.chunking import split
 from app.ingest.extract import UnreadableFile, extract
 from app.knowledge import DuplicateName, KnowledgeStore, get_knowledge
@@ -25,8 +24,6 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 Store = Annotated[KnowledgeStore, Depends(get_knowledge)]
 ADMIN = [Depends(require_admin)]
-Who = Annotated[Caller, Depends(get_caller)]
-PROJECT_LIMIT = "Visitors have created all the projects allowed today. Try tomorrow."
 
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
 Prompt = Annotated[str, StringConstraints(strip_whitespace=True, max_length=4000)]
@@ -50,11 +47,6 @@ class Collection(BaseModel):
     name: str
     system_prompt: str
     documents: int
-    demo: bool = False  # only the admin can change it
-
-
-class Created(Collection):
-    key: str | None = None  # sent once, to the browser that made the project
 
 
 class DocumentInfo(BaseModel):
@@ -86,37 +78,13 @@ def check_admin() -> None:
     """The UI calls this to see whether the password is right."""
 
 
-@router.post("/collections", status_code=201)
-def create_collection(new: NewCollection, store: Store, caller: Who) -> Created:
+@router.post("/collections", status_code=201, dependencies=ADMIN)
+def create_collection(new: NewCollection, store: Store) -> Collection:
     prompt = new.system_prompt or f"You answer questions about the {new.name} documents. Keep answers short and clear."
-    caller.spend("new_project", caller.settings.visitor_projects_per_day, PROJECT_LIMIT)
-    key = None if caller.admin else new_key()
     try:
-        created = store.create_collection(new.name, prompt, key and hash_key(key))
+        return store.create_collection(new.name, prompt)
     except DuplicateName:
         raise HTTPException(409, "A collection with that name already exists.")
-    return Created(**created, key=key)
-
-
-@router.post("/collections/{collection_id}/copy", status_code=201)
-def copy_collection(collection_id: int, store: Store, caller: Who) -> Created:
-    """A copy of a demo project that the caller can change and run evals on."""
-    source = store.get_collection(collection_id)
-    if not source:
-        raise HTTPException(404, "Collection not found.")
-    if not caller.admin and store.owner_key(collection_id):
-        raise HTTPException(403, "Only the demo project can be copied.")
-    caller.spend("new_project", caller.settings.visitor_projects_per_day, PROJECT_LIMIT)
-    key = None if caller.admin else new_key()
-    taken = {c["name"] for c in store.list_collections()}
-    name, number = f"{source['name'][:50]} copy", 2
-    while name in taken:
-        name, number = f"{source['name'][:50]} copy {number}", number + 1
-    try:
-        created = store.copy_collection(collection_id, name, key and hash_key(key), cases_for(source))
-    except DuplicateName:
-        raise HTTPException(409, "Someone just made a copy with that name. Try again.")
-    return Created(**created, key=key)
 
 
 @router.patch("/collections/{collection_id}", status_code=204, dependencies=ADMIN)
@@ -156,18 +124,16 @@ def list_documents(collection_id: int, store: Store) -> list[DocumentInfo]:
     return store.list_documents(collection_id)
 
 
-@router.post("/collections/{collection_id}/documents")
+@router.post("/collections/{collection_id}/documents", dependencies=ADMIN)
 def upload_document(
     collection_id: int,
     file: UploadFile,
     store: Store,
     embedder: Annotated[GeminiEmbedder, Depends(get_embedder)],
-    caller: Who,
 ) -> Uploaded:
     """Reads and splits the file. Call /documents/{id}/process until it is ready."""
     if not store.get_collection(collection_id):
         raise HTTPException(404, "Collection not found.")
-    caller.require_owner(collection_id, store)
     if not embedder.api_key:  # saving would replace the old version with one that can't be indexed
         raise HTTPException(400, "Uploading needs a Gemini API key.")
     data = file.file.read(MAX_BYTES + 1)
@@ -179,11 +145,6 @@ def upload_document(
     if same is not None:  # keeps whatever is already embedded
         store.drop_unfinished(collection_id, name, keep=same)
         return Uploaded(**store.progress(same), unchanged=True)
-    # A new version takes the old one's place, which is a deletion
-    if not caller.admin and any(d["name"] == name for d in store.list_documents(collection_id)):
-        raise HTTPException(403, "A file with that name is already here. Only the admin can replace it.")
-    caller.spend("upload", caller.settings.visitor_uploads_per_day,
-                 "Visitors have uploaded all the files allowed today. Try tomorrow.")
 
     try:
         sections = extract(name, data)
@@ -199,19 +160,16 @@ def upload_document(
     return Uploaded(id=document_id, name=name, chunks=len(chunks), ready=0)
 
 
-@router.post("/documents/{document_id}/process")
+@router.post("/documents/{document_id}/process", dependencies=ADMIN)
 def process_document(
     document_id: int,
     store: Store,
     embedder: Annotated[GeminiEmbedder, Depends(get_embedder)],
-    caller: Who,
 ) -> Progress:
     """Embeds the next batch. Small steps survive rate limits and short server timeouts."""
     found = store.progress(document_id)
     if not found:
         raise HTTPException(404, "Document not found.")
-    if not caller.admin:
-        caller.require_owner(store.collection_of(document_id), store)
     pending = store.pending_chunks(document_id, BATCH_CHUNKS)
     if not pending:
         return found

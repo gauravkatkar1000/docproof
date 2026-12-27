@@ -191,22 +191,6 @@ def test_session_turns_are_answered_questions_of_that_chat_only():
     assert [t["question"] for t in store.session_turns(session, None)] == ["a"]
 
 
-def test_a_copy_has_the_searchable_documents_and_its_own_owner():
-    store = KnowledgeStore(URL)
-    source = store.create_collection("HR", "p")["id"]
-    add(store, source, "done.txt", ["a"], [1])
-    add(store, source, "half.txt", ["b"])
-    made = store.copy_collection(source, "HR copy", "hash", [{"id": "E01"}])
-    assert made["documents"] == 1 and not made["demo"]
-    assert store.owner_key(made["id"]) == "hash" and store.owner_key(source) is None
-    assert store.get_collection(made["id"])["eval_cases"] == [{"id": "E01"}]
-    assert [h["content"] for h in store.search(made["id"], vector(1))] == ["a"]
-    document = store.list_documents(made["id"])[0]["id"]
-    assert store.collection_of(document) == made["id"] and bytes(store.get_file(document)["file"]) == b"file"
-    with pytest.raises(DuplicateName):
-        store.copy_collection(source, "HR copy", None, [])
-
-
 def test_history_can_be_limited_to_one_browser():
     store = RequestStore(URL)
     record = {
