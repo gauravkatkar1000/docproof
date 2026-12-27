@@ -5,6 +5,7 @@ export type Catalog = {
   available: string[];
   default_models: Record<string, string>;
   models: ModelOption[];
+  default_memory_rules: string;
 };
 
 export type Meta = {

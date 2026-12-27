@@ -1,0 +1,69 @@
+"use client"; // the instructions for follow-ups: how to use what was said earlier in a chat
+
+import { useEffect, useRef } from "react";
+
+type Props = {
+  open: boolean;
+  value: string;
+  fallback: string; // the default from the server
+  onChange: (value: string) => void;
+  onClose: () => void;
+};
+
+export default function MemoryDrawer({ open, value, fallback, onChange, onClose }: Props) {
+  const ref = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    if (open) ref.current?.showModal();
+    else ref.current?.close();
+  }, [open]);
+
+  return (
+    <dialog
+      ref={ref}
+      onClose={onClose}
+      aria-labelledby="memory-title"
+      className="m-0 ml-auto h-dvh max-h-dvh w-full max-w-md border-l border-line bg-surface p-5 text-foreground backdrop:bg-black/50"
+    >
+      <div className="flex h-full flex-col gap-3">
+        <div className="flex items-center justify-between">
+          <h2 id="memory-title" className="text-lg font-semibold">
+            Memory rules
+          </h2>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close memory rules"
+            className="rounded-lg px-2 text-2xl leading-none text-muted hover:bg-background hover:text-foreground"
+          >
+            ×
+          </button>
+        </div>
+        <p className="text-sm text-muted">
+          Sent with follow-up questions only: how to use what was said earlier in the chat. Changes apply to your own
+          questions and aren&apos;t saved. Clear it to send the earlier messages without any rule.
+        </p>
+        <textarea
+          aria-label="Memory rules"
+          maxLength={4000}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          className="flex-1 resize-none rounded-xl border border-line bg-transparent p-3 text-sm"
+        />
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => onChange(fallback)}
+            disabled={value === fallback}
+            className="rounded-lg border border-line px-3 py-1.5 text-sm disabled:opacity-40"
+          >
+            Undo changes
+          </button>
+          <button type="button" onClick={onClose} className="ml-auto rounded-lg bg-accent px-4 py-1.5 text-sm font-medium text-white">
+            Done
+          </button>
+        </div>
+      </div>
+    </dialog>
+  );
+}

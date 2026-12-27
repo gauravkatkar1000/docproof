@@ -8,6 +8,7 @@ import DocPanel, { OpenDoc } from "./doc-panel";
 import Evals from "./evals";
 import { ChatFull, FollowupCounter } from "./followups";
 import History from "./history";
+import MemoryDrawer from "./memory-drawer";
 import Projects from "./projects";
 import PromptDrawer from "./prompt-drawer";
 import Sidebar from "./sidebar";
@@ -30,6 +31,8 @@ export default function Assistant() {
   // Unsaved edits to the instructions, per screen
   const [edits, setEdits] = useState<Record<string, string>>({});
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [memoryOpen, setMemoryOpen] = useState(false);
+  const [memoryEdits, setMemoryEdits] = useState<Record<string, string>>({}); // per screen, never saved
   const [saveError, setSaveError] = useState("");
   const [drafts, setDrafts] = useState<Record<string, string>>({}); // half-typed questions
   const [filesOpen, setFilesOpen] = useState(false); // the sidebar on small screens
@@ -71,6 +74,9 @@ export default function Assistant() {
   const chatFull = followupsLeft === 0;
   const savedPrompt = project?.system_prompt ?? "";
   const edited: string | undefined = edits[route];
+  const defaultMemory = catalog?.default_memory_rules ?? "";
+  const memory = memoryEdits[route] ?? defaultMemory;
+  const memoryState = !memory.trim() ? "off" : memory !== defaultMemory ? "edited" : "default";
   const systemPrompt = edited ?? savedPrompt;
 
   const loadProjects = useCallback(async () => {
@@ -166,6 +172,7 @@ export default function Assistant() {
           collection_id: project?.id,
           session_id: session,
           system_prompt: edited, // unsaved instructions apply to your own questions
+          memory_rules: memory === defaultMemory ? undefined : memory,
         }),
       });
       const seconds = ((performance.now() - started) / 1000).toFixed(1);
@@ -335,6 +342,8 @@ export default function Assistant() {
                     onChoice={setChoice}
                     promptState={promptState}
                     onEditPrompt={() => setDrawerOpen(true)}
+                    memoryState={memoryState}
+                    onEditMemory={() => setMemoryOpen(true)}
                     loading={loading}
                     onSend={send}
                   />
@@ -389,6 +398,14 @@ export default function Assistant() {
           setAdmin(true);
           setSigningIn(false);
         }}
+      />
+
+      <MemoryDrawer
+        open={memoryOpen}
+        value={memory}
+        fallback={defaultMemory}
+        onChange={(value) => setMemoryEdits((all) => ({ ...all, [route]: value }))}
+        onClose={() => setMemoryOpen(false)}
       />
 
       <PromptDrawer

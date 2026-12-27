@@ -31,7 +31,8 @@ Visitors get a few questions a day, because it runs on free model quotas.
 - Search takes the 20 closest chunks, and Cohere Rerank picks the best 10 (optional)
 - Says it doesn't know when the documents don't cover a question
 - Follow-up questions: a chat remembers its earlier turns, for up to 3 follow-ups, and quotes
-  what was said earlier when asked (policy facts still come only from the documents)
+  what was said earlier when asked (policy facts still come only from the documents). The
+  **Memory rules** button shows the rule behind this, and lets you change it for your own chat
 - First-time visitors agree that their questions are saved before they can ask
 - Ask from a chat-style web page or through the API
 - Choose the model. Groq support is in the code but switched off (`GROQ_ENABLED`): its free
@@ -219,7 +220,8 @@ Search uses the earlier questions too, and the evals don't cover follow-ups yet.
 
 `POST /ask` needs a `collection_id`: it answers from that project's documents, not as a general
 chatbot.
-A `system_prompt` sent with a question applies to that question only.
+A `system_prompt` sent with a question applies to that question only, and so does `memory_rules`
+(follow-ups only; `""` sends none).
 
 | Status | When |
 |---|---|

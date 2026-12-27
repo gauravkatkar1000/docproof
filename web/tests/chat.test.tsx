@@ -12,7 +12,7 @@ function Box(props: { onSend?: (q: string) => void; onChoice?: (c: string) => vo
   const [question, setQuestion] = useState("");
   return (
     <Composer question={question} onQuestion={setQuestion} catalog={catalog} choice="gemini|flash"
-      onChoice={props.onChoice ?? (() => {})} promptState="saved" onEditPrompt={() => {}}
+      onChoice={props.onChoice ?? (() => {})} promptState="saved" onEditPrompt={() => {}} memoryState="default" onEditMemory={() => {}}
       loading={props.loading ?? false} onSend={props.onSend ?? (() => {})} />
   );
 }

@@ -11,6 +11,8 @@ type Props = {
   onChoice: (choice: string) => void;
   promptState: string;
   onEditPrompt: () => void;
+  memoryState: string;
+  onEditMemory: () => void;
   loading: boolean;
   blocked?: boolean; // no consent yet
   onSend: (question: string) => void;
@@ -96,6 +98,15 @@ export default function Composer(props: Props) {
             className="rounded-lg border border-line px-3 py-1.5 text-sm hover:border-accent"
           >
             Instructions <span className="text-muted">· {props.promptState}</span>
+          </button>
+        )}
+        {catalog && (
+          <button
+            type="button"
+            onClick={props.onEditMemory}
+            className="rounded-lg border border-line px-3 py-1.5 text-sm hover:border-accent"
+          >
+            Memory rules <span className="text-muted">· {props.memoryState}</span>
           </button>
         )}
         <button

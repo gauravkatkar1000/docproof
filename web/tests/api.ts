@@ -23,6 +23,7 @@ export function fakeApi(routes: Record<string, Handler>) {
 export const catalog = {
   default: "gemini",
   available: ["gemini", "groq"],
+  default_memory_rules: "Default memory rules",
   default_models: { gemini: "flash", groq: "oss" },
   models: [
     { provider: "gemini", id: "flash", label: "Flash", blocked: null },

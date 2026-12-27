@@ -46,6 +46,8 @@ class AskRequest(BaseModel):
     # Left out means the default prompt; "" means send no system prompt
     system_prompt: Annotated[str, StringConstraints(strip_whitespace=True, max_length=4000)] | None = None
     session_id: UUID | None = None  # the same id on each question of one chat
+    # How follow-ups use the earlier messages. Left out means the default; "" means no rule.
+    memory_rules: Annotated[str, StringConstraints(strip_whitespace=True, max_length=4000)] | None = None
 
 
 class ModelOption(BaseModel):
@@ -60,6 +62,7 @@ class ProviderList(BaseModel):
     available: list[ProviderName]
     default_models: dict[ProviderName, str]
     models: list[ModelOption]
+    default_memory_rules: str
 
 
 class Usage(BaseModel):
@@ -129,6 +132,7 @@ def list_providers(settings: Annotated[Settings, Depends(get_settings)]) -> Prov
         default=settings.default_llm_provider,
         available=available,
         default_models=default_models(settings),
+        default_memory_rules=MEMORY_RULES,
         models=[
             ModelOption(provider=m.provider, id=m.id, label=m.label, blocked=m.blocked)
             for m in MODELS
@@ -210,8 +214,9 @@ def ask(
         turns = store.session_turns(request.session_id, collection["id"])
         if len(turns) > MAX_FOLLOWUPS:  # before the limits, so it costs the visitor nothing
             raise HTTPException(409, f"This chat has used its {MAX_FOLLOWUPS} follow-up questions. Start a new chat.")
-    if turns:
-        system = f"{system}\n\n{MEMORY_RULES}"
+    memory_rules = MEMORY_RULES if request.memory_rules is None else request.memory_rules
+    if turns and memory_rules:
+        system = f"{system}\n\n{memory_rules}"
     if not admin:
         check_limits(limiter, client_id(http), settings)
     started = time.perf_counter()

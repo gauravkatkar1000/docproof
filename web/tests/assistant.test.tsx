@@ -168,3 +168,19 @@ describe("sample questions", () => {
     await waitFor(() => expect(server.keys()).toContain("POST /api/ask"));
   });
 });
+
+describe("memory rules", () => {
+  it("can be edited for this chat, and are sent only when changed", async () => {
+    const server = api();
+    await open("project/1");
+    await ask("first");
+    await userEvent.click(await screen.findByRole("button", { name: /Memory rules · default/ }));
+    await userEvent.type(screen.getByRole("textbox", { name: "Memory rules" }), "!");
+    await userEvent.click(screen.getAllByRole("button", { name: "Done" }).at(-1)!);
+    await ask("second");
+    await waitFor(() => expect(server.calls.filter((c) => c.key === "POST /api/ask")).toHaveLength(2));
+    const [one, two] = server.calls.filter((c) => c.key === "POST /api/ask").map((c) => c.body as object);
+    expect(one).not.toHaveProperty("memory_rules");
+    expect(two).toMatchObject({ memory_rules: "Default memory rules!" });
+  });
+});
