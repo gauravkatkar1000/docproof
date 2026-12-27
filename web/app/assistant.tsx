@@ -356,9 +356,6 @@ export default function Assistant() {
                     loading={loading}
                     onSend={send}
                   />
-                  <p className="mt-1 text-center text-xs text-muted">
-                    Questions and answers are saved. Don&apos;t enter personal information.
-                  </p>
                 </>
               )}
             </div>
@@ -385,7 +382,10 @@ export default function Assistant() {
         )}
       </div>
 
-      <div className="flex justify-end border-t border-line px-4 py-1 text-xs">
+      <div className="flex items-center justify-end gap-3 border-t border-line px-4 text-xs">
+        {chatting && (
+          <p className="min-w-0 flex-1 text-muted">Questions and answers are saved. Don&apos;t enter personal information.</p>
+        )}
       <button
         type="button"
         onClick={() => {
