@@ -1,25 +1,51 @@
-from types import SimpleNamespace
-
 import pytest
 from fastapi.testclient import TestClient
-from google.genai import errors
 
 from app.config import Settings, get_settings
-from app.llm import get_client
-from app.main import app
+from app.main import app, default_models
+from app.models import find_model
+from app.providers import ProviderError, RateLimited, Reply, get_provider_factory
+from app.store import get_store
 
 client = TestClient(app)
 
 
-def use_fake_gemini(reply=None, error=None):
-    def generate_content(**kwargs):
-        if error:
-            raise error
-        return SimpleNamespace(text=reply)
+class FakeStore:
+    def __init__(self):
+        self.saved = []
 
-    fake = SimpleNamespace(models=SimpleNamespace(generate_content=generate_content))
-    app.dependency_overrides[get_client] = lambda: fake
-    app.dependency_overrides[get_settings] = lambda: Settings(database_url="unused")
+    def save(self, record):
+        self.saved.append(record)
+
+
+store = FakeStore()
+chosen = []  # provider names the route asked for
+
+
+class FakeProvider:
+    def __init__(self, model, reply, error):
+        self.model, self.reply, self.error = model, reply, error
+
+    def generate(self, prompt):
+        if self.error:
+            raise self.error
+        return Reply(text=self.reply or "", input_tokens=1000, output_tokens=200)
+
+
+def use_fake_model(reply=None, error=None):
+    store.saved.clear()
+    chosen.clear()
+
+    def make(name, model):
+        chosen.append(name)
+        return FakeProvider(model, reply, error)
+
+    app.dependency_overrides[get_provider_factory] = lambda: make
+    # _env_file=None so tests never read your real keys
+    app.dependency_overrides[get_settings] = lambda: Settings(
+        _env_file=None, database_url="unused", gemini_api_key="x", groq_api_key=""
+    )
+    app.dependency_overrides[get_store] = lambda: store
 
 
 @pytest.fixture(autouse=True)
@@ -33,24 +59,93 @@ def ask(question="What is FastAPI?"):
 
 
 def test_returns_answer():
-    use_fake_gemini(reply="A Python web framework.")
+    use_fake_model(reply="A Python web framework.")
     response = ask()
     assert response.status_code == 200
-    assert response.json() == {"answer": "A Python web framework."}
+    assert response.json()["answer"] == "A Python web framework."
+
+
+def test_counts_tokens_and_cost():
+    use_fake_model(reply="Yes.")
+    body = ask().json()
+    assert body["input_tokens"] == 1000
+    assert body["output_tokens"] == 200
+    assert body["cost_usd"] == pytest.approx(0.0008)  # 0.0003 in + 0.0005 out
+    assert store.saved[0]["status_code"] == 200
+
+
+def test_saves_failed_requests():
+    use_fake_model(error=RateLimited("slow down"))
+    ask()
+    assert store.saved[0]["status_code"] == 429
+    assert store.saved[0]["answer"] is None
+
+
+def test_answers_even_if_saving_fails(monkeypatch):
+    use_fake_model(reply="Yes.")
+
+    def broken(record):
+        raise RuntimeError("database down")
+
+    monkeypatch.setattr(store, "save", broken)
+    assert ask().status_code == 200
 
 
 @pytest.mark.parametrize("question", ["", "   ", "x" * 2001])
 def test_rejects_bad_question(question):
-    use_fake_gemini(reply="unused")
+    use_fake_model(reply="unused")
     assert ask(question).status_code == 422
 
 
-@pytest.mark.parametrize("code, expected", [(429, 429), (400, 502), (500, 502)])
-def test_maps_gemini_errors(code, expected):
-    use_fake_gemini(error=errors.APIError(code, {"error": {"message": "boom"}}))
+@pytest.mark.parametrize("error, expected", [(RateLimited("slow"), 429), (ProviderError("boom"), 502)])
+def test_maps_provider_errors(error, expected):
+    use_fake_model(error=error)
     assert ask().status_code == expected
 
 
 def test_empty_reply():
-    use_fake_gemini(reply=None)
+    use_fake_model(reply=None)
     assert ask().status_code == 502
+
+
+@pytest.mark.parametrize("body, expected", [({}, "gemini"), ({"provider": "gemini"}, "gemini")])
+def test_picks_provider(body, expected):
+    use_fake_model(reply="Yes.")
+    client.post("/ask", json={"question": "Hi", **body})
+    assert chosen == [expected]
+
+
+@pytest.mark.parametrize("name, status", [("groq", 400), ("openai", 422)])
+def test_refuses_unusable_provider(name, status):
+    use_fake_model(reply="unused")
+    response = client.post("/ask", json={"question": "Hi", "provider": name})
+    assert response.status_code == status
+    assert chosen == []
+
+
+def test_lists_only_providers_with_keys():
+    use_fake_model()
+    body = client.get("/providers").json()
+    assert body["available"] == ["gemini"]
+    assert {m["provider"] for m in body["models"]} == {"gemini"}
+
+
+def test_uses_the_chosen_model_and_its_price():
+    use_fake_model(reply="Yes.")
+    body = client.post("/ask", json={"question": "Hi", "model": "gemini-3.1-flash-lite"}).json()
+    assert body["model"] == "gemini-3.1-flash-lite"
+    assert body["cost_usd"] == pytest.approx(0.00055)  # 0.00025 in + 0.0003 out
+
+
+@pytest.mark.parametrize("model", ["gemini-3.8-flash", "made-up", "openai/gpt-oss-120b"])
+def test_refuses_blocked_or_unknown_model(model):
+    use_fake_model(reply="unused")
+    response = client.post("/ask", json={"question": "Hi", "model": model})
+    assert response.status_code == 400
+    assert chosen == []
+
+
+def test_every_default_model_can_be_used():
+    settings = Settings(_env_file=None, database_url="unused")
+    for provider, model_id in default_models(settings).items():
+        assert find_model(provider, model_id).blocked is None

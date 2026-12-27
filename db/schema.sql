@@ -21,3 +21,18 @@ CREATE TABLE IF NOT EXISTS chunks (
     embedding   vector(768),             -- empty until the chunk is embedded
     UNIQUE (document_id, chunk_index)
 );
+
+-- One row per question sent to the model, including failed ones
+CREATE TABLE IF NOT EXISTS requests (
+    id            bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    created_at    timestamptz NOT NULL DEFAULT now(),
+    question      text    NOT NULL,
+    answer        text,                  -- empty when the request failed
+    error         text,
+    status_code   int     NOT NULL,
+    model         text    NOT NULL,
+    input_tokens  int     NOT NULL DEFAULT 0,
+    output_tokens int     NOT NULL DEFAULT 0,  -- includes thinking tokens
+    cost_usd      numeric(12, 8) NOT NULL DEFAULT 0,  -- at paid-tier prices, when asked
+    latency_ms    int     NOT NULL
+);

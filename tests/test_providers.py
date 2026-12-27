@@ -1,0 +1,48 @@
+"""Each provider must turn its own replies and errors into the shared shape."""
+from types import SimpleNamespace
+
+import httpx2
+import pytest
+from google.genai import errors
+
+from app.providers.base import ProviderError, RateLimited, Reply
+from app.providers.gemini import GeminiProvider
+from app.providers.groq import GroqProvider
+
+
+def gemini(reply=None, error=None):
+    def generate_content(**kwargs):
+        if error:
+            raise error
+        return reply
+
+    client = SimpleNamespace(models=SimpleNamespace(generate_content=generate_content))
+    return GeminiProvider("key", "model", client=client)
+
+
+def groq(status, body):
+    transport = httpx2.MockTransport(lambda request: httpx2.Response(status, json=body))
+    return GroqProvider("key", "model", client=httpx2.Client(transport=transport))
+
+
+def test_gemini_reply_counts_thinking_as_output():
+    usage = SimpleNamespace(prompt_token_count=10, candidates_token_count=5, thoughts_token_count=2)
+    provider = gemini(SimpleNamespace(text="Hi", usage_metadata=usage))
+    assert provider.generate("q") == Reply("Hi", 10, 7)
+
+
+def test_groq_reply():
+    body = {
+        "choices": [{"message": {"content": "Hi"}}],
+        "usage": {"prompt_tokens": 10, "completion_tokens": 7},
+    }
+    assert groq(200, body).generate("q") == Reply("Hi", 10, 7)
+
+
+@pytest.mark.parametrize("code, expected", [(429, RateLimited), (500, ProviderError)])
+def test_errors_are_translated(code, expected):
+    error = errors.APIError(code, {"error": {"message": "boom"}})
+    for provider in (gemini(error=error), groq(code, {"error": "boom"})):
+        with pytest.raises(expected) as raised:
+            provider.generate("q")
+        assert type(raised.value) is expected

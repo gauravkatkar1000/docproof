@@ -1,6 +1,10 @@
 from functools import lru_cache
+from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+ProviderName = Literal["gemini", "groq"]
 
 
 class Settings(BaseSettings):
@@ -9,8 +13,14 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     database_url: str
-    gemini_api_key: str = ""  # empty until you add your key
-    gemini_model: str = "gemini-3.5-flash-lite"  # override with GEMINI_MODEL
+    # Used when a request doesn't name a provider. A typo here fails at startup.
+    default_llm_provider: ProviderName = "gemini"
+
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-3.5-flash-lite"  # default; see app/models.py
+
+    groq_api_key: str = ""
+    groq_model: str = "openai/gpt-oss-120b"
 
 
 @lru_cache  # read the settings once, then reuse them
