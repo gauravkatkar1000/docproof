@@ -12,9 +12,15 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+const description = "Ask your documents and check every answer: answers come only from the files, with sources.";
+
 export const metadata: Metadata = {
+  // Preview cards need full addresses
+  metadataBase: new URL("https://docproof-ai.vercel.app"),
   title: "DocProof",
-  description: "Ask questions about your document collections",
+  description,
+  openGraph: { title: "DocProof", description, url: "/", siteName: "DocProof", type: "website" },
+  twitter: { card: "summary_large_image", title: "DocProof", description },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
