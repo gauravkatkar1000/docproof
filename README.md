@@ -7,7 +7,8 @@ Visitors get a few questions a day, because it runs on free model quotas.
 
 > **Status: work in progress.** The latest full eval run on the live site (27 December 2026,
 > 3.1 Flash-Lite) passed 29 of 30 test cases: 59 of 60 answer points, no invented facts and no
-> citation problems. Treat the score as optimistic: search settings, prompt and grader were
+> citation problems. The HR instructions have been edited since and not yet re-evaluated.
+> Treat the score as optimistic: search settings, prompt and grader were
 > tuned against the cases themselves, on one small document set.
 
 ## What works today
