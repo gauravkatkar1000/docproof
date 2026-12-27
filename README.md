@@ -93,6 +93,10 @@ Two Vercel projects from this repository, and a separate Neon branch for product
 Visitors can read every document and ask questions, so upload only public or made-up files.
 Questions use the same free quotas as evals.
 
+GitHub Actions (`.github/workflows/tests.yml`) runs the backend tests with a throwaway
+database, and the web lint, tests and build, on every push and pull request. Vercel deploys
+`main` separately and doesn't wait for them, so work on a branch and merge when they pass.
+
 ## Settings
 
 | Variable | Needed | Meaning |
@@ -243,4 +247,4 @@ To add a provider, write a class with `model` and `generate()`, add it in
 1. Keyword plus vector search
 2. More test questions, kept aside and not used for tuning
 3. A results table comparing vector, hybrid and reranked search (recall@k, MRR)
-4. Private documents, GitHub Actions and deployment
+4. Private documents
