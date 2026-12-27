@@ -210,6 +210,29 @@ def list_runs(collection_id: int, evals: Evals) -> list[RunSummary]:
     ]
 
 
+class FullRun(Score):
+    id: int
+    created_at: datetime
+    results: list[Result]
+
+
+@router.get("/collections/{collection_id}/eval-results")
+def eval_results(collection_id: int, evals: Evals) -> list[FullRun]:
+    """Every full run with its cases, oldest first. One query, for the public results page."""
+    full = [
+        run for run in evals.list_runs(collection_id)
+        if run["setup"].get("mode") == "full" and counts(run) and len(run["results"]) == run["total"] > 0
+    ][:8]
+    return [
+        FullRun(
+            id=run["id"], created_at=run["created_at"], total=run["total"],
+            passed=sum(r["passed"] for r in run["results"]),
+            results=[{**r, "answer": ""} for r in run["results"]],  # the page doesn't show answers
+        )
+        for run in reversed(full)
+    ]
+
+
 @router.get("/evals/{run_id}")
 def get_run(run_id: int, knowledge: Knowledge, evals: Evals) -> EvalRun:
     run = evals.get(run_id)

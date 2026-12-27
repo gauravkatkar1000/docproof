@@ -201,6 +201,7 @@ a project returns that key once.
 | `DELETE /collections/{id}` | Delete (**admin**) |
 | `POST /collections/{id}/evals` | Start a run: `system_prompt`, optional `mode`, `rerank`, `limit`, `model` (**admin**) |
 | `GET /collections/{id}/evals`, `GET /evals/{id}` | Past runs, and one run |
+| `GET /collections/{id}/eval-results` | Full runs with their cases, for the results page |
 | `POST /evals/{id}/next` | Run the next test case (**admin**) |
 | `GET /collections/{id}/eval-cases` | Test cases |
 | `PUT /collections/{id}/eval-cases` | Edit them; only the admin can remove one (**owner**) |

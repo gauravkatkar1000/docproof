@@ -2,25 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { apiFetch } from "./admin";
-import { Result, Run } from "./eval-run";
+import { Result } from "./eval-run";
 import { averageTimings, describeTimings } from "./timings";
 import { Collection } from "./types";
 
-type Summary = {
-  id: number;
-  created_at: string;
-  total: number;
-  done: number;
-  passed: number;
-  setup: Record<string, string | number | boolean>;
-};
-type Loaded = Summary & { results: Result[] };
+type FullRun = { id: number; created_at: string; total: number; passed: number; results: Result[] };
 
 const card = "rounded-xl border border-line bg-surface p-3";
-
-// Only a finished run of every case, searched and answered as the app does it, is a score
-const isFull = (run: Summary) =>
-  run.setup.mode === "full" && run.setup.counts !== false && run.total > 0 && run.done === run.total;
 
 function Case({ result }: { result: Result }) {
   return (
@@ -36,26 +24,14 @@ function Case({ result }: { result: Result }) {
 }
 
 export default function EvalResults({ project }: { project: Collection }) {
-  const [runs, setRuns] = useState<Loaded[] | null>(null); // oldest first
+  const [runs, setRuns] = useState<FullRun[] | null>(null); // oldest first
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let stale = false;
-    const get = async (url: string) => {
-      const response = await apiFetch(url);
-      if (!response.ok) throw new Error();
-      return response.json();
-    };
-    get(`/api/collections/${project.id}/evals`)
-      .then((all: Summary[]) =>
-        Promise.all(
-          all.filter(isFull).slice(0, 8).reverse().map(async (run) => ({
-            ...run,
-            results: ((await get(`/api/evals/${run.id}`)) as Run).results,
-          })),
-        ),
-      )
-      .then((loaded) => !stale && setRuns(loaded))
+    apiFetch(`/api/collections/${project.id}/eval-results`)
+      .then((response) => (response.ok ? response.json() : Promise.reject()))
+      .then((loaded: FullRun[]) => !stale && setRuns(loaded))
       .catch(() => !stale && setFailed(true));
     return () => {
       stale = true;

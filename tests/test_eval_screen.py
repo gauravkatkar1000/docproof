@@ -4,6 +4,7 @@ from fastapi.testclient import TestClient
 
 from app.evaluation import load_questions
 from app.knowledge import get_knowledge
+from app.evaluation import get_eval_store
 from app.main import app
 from app.providers.base import RateLimited
 from app.routes.evals import limited_service
@@ -123,3 +124,19 @@ def test_a_limit_message_names_the_service(message, service):
 def test_each_case_records_how_long_its_steps_took(fakes, mode, steps):
     run = finish(start(mode=mode, limit=1).json())
     assert set(run["results"][0]["timings"]) == steps
+
+
+def test_results_are_full_runs_only_oldest_first_without_answers():
+    result = {"question": "q", "answer": "long text", "passed": True, "reason": ""}
+
+    def run(number, setup, done=1):
+        return {"id": number, "created_at": "2026-12-27T10:00:00Z", "total": 1, "setup": setup, "results": [result] * done}
+
+    class Runs:
+        def list_runs(self, collection_id):  # newest first, as the database returns them
+            return [run(4, {"mode": "full"}, done=0), run(3, {"mode": "full", "counts": False}), run(2, {"mode": "full"}), run(1, {"mode": "full", "counts": True})]
+
+    app.dependency_overrides[get_eval_store] = Runs
+    body = TestClient(app).get("/collections/1/eval-results").json()
+    assert [(r["id"], r["passed"], r["results"][0]["answer"]) for r in body] == [(1, 1, ""), (2, 1, "")]
+    app.dependency_overrides.clear()

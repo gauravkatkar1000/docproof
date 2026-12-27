@@ -177,20 +177,20 @@ describe("reaching the screen", () => {
 });
 
 describe("results for visitors", () => {
-  const full = { mode: "full", counts: true };
-  const summary = (id: number, passed: number, setup: object = full) => ({
-    id, created_at: "2026-12-27T10:00:00Z", total: 2, done: 2, passed, points: 0, system_prompt: "p", setup,
-  });
   const result = (question: string, passed: boolean) => ({
     id: question, question, type: "direct", passed, reason: passed ? "" : "Missed a point.",
     retrieval: 2, score: 2, invented: !passed, citations_ok: true, timings: { model: 900 },
   });
+  const run = (id: number, results: ReturnType<typeof result>[]) => ({
+    id, created_at: "2026-12-27T10:00:00Z", total: 2, passed: results.filter((r) => r.passed).length, results,
+  });
 
   it("shows the stored full runs, failures first, and nothing to run", async () => {
     fakeApi({
-      [RUNS]: { body: [summary(3, 2, { mode: "search" }), summary(2, 1), summary(1, 0)] },
-      "GET /api/evals/2": { body: { results: [result("good one", true), result("bad one", false)] } },
-      "GET /api/evals/1": { body: { results: [result("old miss", false), result("older miss", false)] } },
+      [RUNS]: { body: [] },
+      "GET /api/collections/1/eval-results": {
+        body: [run(1, [result("old miss", false), result("older miss", false)]), run(2, [result("good one", true), result("bad one", false)])],
+      },
     });
     render(<Evals project={{ ...project, demo: true }} catalog={catalog} onSaved={async () => {}} canEdit={false} canDelete={false} onCopied={async () => {}} />);
     expect(await screen.findByText("1 of 2")).toBeInTheDocument();
