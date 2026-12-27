@@ -5,17 +5,18 @@ Upload documents into collections and ask questions answered from them, with sou
 **Live demo:** <https://docproof-ai.vercel.app>. Open the HR Policies project and ask a question.
 Visitors get a few questions a day, because it runs on free model quotas.
 
-> **Status: work in progress.** On 27 December 2026 the HR prompt passed 27 of 30 test cases
-> (57 of 60 answer points, no invented facts) in a local run on version 2.0 of the HR documents.
-> Treat that as optimistic: search settings, prompt and grader were tuned against the cases
-> themselves, on one small document set.
+> **Status: work in progress.** The latest full eval run on the live site (27 December 2026)
+> passed 27 of 30 test cases: 57 of 60 answer points, 1 invented fact and 1 citation problem.
+> The HR instructions have been edited since and not yet re-evaluated. Treat the score as
+> optimistic: search settings, prompt and grader were tuned against the cases themselves, on one
+> small document set.
 
 ## What works today
 
 - Separate projects (collections in the API), each with its own documents and instructions
 - No sign-up: visitors ask, read and browse the eval results. Only the admin creates projects,
   uploads or deletes files, edits test cases, runs evals and saves instructions. The home page
-  explains this and offers an email to ask for access
+  has a one-line link that emails a request for access
 - Each browser sees its own question history; the admin sees everyone's
 - Open any uploaded file beside the chat; DOCX is shown as a preview
 - Click a citation such as [1] to open the document at that section, highlighted (DOCX and

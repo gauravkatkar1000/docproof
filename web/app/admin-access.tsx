@@ -1,4 +1,4 @@
-// What the admin can do, why it isn't open to everyone, and an email asking for it
+// One line: what is kept for the admin, and an email asking for it
 
 const EMAIL = "gauravkatkar1000@gmail.com";
 const SUBJECT = "DocProof admin access request";
@@ -38,29 +38,15 @@ function openInApp(event: React.MouseEvent) {
 
 export default function AdminAccess() {
   return (
-    <section aria-labelledby="admin-access" className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-4">
-      <h3 id="admin-access" className="font-semibold">
-        Want admin access?
-      </h3>
-      <p className="text-sm">With it you can:</p>
-      <ul className="list-disc pl-5 text-sm">
-        <li>Create projects, and upload or delete documents</li>
-        <li>Save a project&apos;s instructions for everyone</li>
-        <li>Edit test cases and run evals</li>
-      </ul>
-      <p className="text-sm text-muted">
-        It isn&apos;t open to everyone: this demo runs on free AI and database quotas, and one upload, eval run or
-        deletion affects what every other visitor sees.
-      </p>
-      <a href={COMPOSE} target="_blank" rel="noreferrer" onClick={openInApp} className="tap self-start rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white">
+    <p className="text-xs text-muted">
+      Uploads and evals are admin-only.{" "}
+      <a href={COMPOSE} target="_blank" rel="noreferrer" onClick={openInApp} className="tap underline">
         Request admin access
+      </a>{" "}
+      or{" "}
+      <a href={`mailto:${EMAIL}?subject=${encodeURIComponent(SUBJECT)}`} className="tap underline">
+        email
       </a>
-      <p className="text-xs text-muted">
-        Opens a Gmail draft you can edit before sending: a new tab on a computer, the Gmail app on a phone. No Gmail?{" "}
-        <a href={`mailto:${EMAIL}?subject=${encodeURIComponent(SUBJECT)}`} className="underline">
-          {EMAIL}
-        </a>
-      </p>
-    </section>
+    </p>
   );
 }
