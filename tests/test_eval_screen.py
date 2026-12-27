@@ -106,15 +106,6 @@ def test_past_runs_are_listed_and_can_be_opened(fakes):
 
 
 @pytest.mark.parametrize(
-    "method, path",
-    [("get", "/collections/1/eval-cases"), ("put", "/collections/1/eval-cases"),
-     ("delete", "/collections/1/eval-cases"), ("get", "/collections/1/evals"), ("get", "/evals/1")],
-)
-def test_the_screen_is_admin_only(method, path):
-    assert TestClient(app).request(method, path).status_code == 401
-
-
-@pytest.mark.parametrize(
     "message, service",
     [
         ("The reranker did not answer", "Cohere rerank"),

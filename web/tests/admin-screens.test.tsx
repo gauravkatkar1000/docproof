@@ -95,7 +95,7 @@ describe("saving a prompt", () => {
 describe("instructions panel", () => {
   const show = (props = {}) => {
     const close = vi.fn();
-    render(<PromptDrawer open value="changed" fallback="saved" collection="HR" projectId={1} readOnly={false}
+    render(<PromptDrawer open value="changed" fallback="saved" collection="HR" projectId={1} canSave
       onChange={() => {}} onSave={() => {}} onClose={close} {...props} />);
     return close;
   };
@@ -107,12 +107,12 @@ describe("instructions panel", () => {
     expect(close).toHaveBeenCalledTimes(2);
   });
 
-  it("offers saving only to an admin with a change", () => {
+  it("offers saving on your own project with a change", () => {
     show();
     expect(screen.getByRole("button", { name: "Test and save" })).toBeInTheDocument();
   });
 
-  it.each([{ readOnly: true }, { value: "saved" }, { projectId: undefined }])("offers no saving with %j", (props) => {
+  it.each([{ canSave: false }, { value: "saved" }, { projectId: undefined }])("offers no saving with %j", (props) => {
     show(props);
     expect(screen.queryByRole("button", { name: "Test and save" })).toBeNull();
   });
@@ -139,26 +139,27 @@ describe("sign in", () => {
 });
 
 describe("project list", () => {
-  it("shows projects, and creating only to an admin", () => {
-    const { rerender } = render(<Projects projects={null} canEdit={false} onCreated={async () => {}} />);
+  it("shows projects, and lets anyone create one", () => {
+    const { rerender } = render(<Projects projects={null} onCreated={async () => {}} />);
     expect(screen.getByText("Loading...")).toBeInTheDocument();
-    rerender(<Projects projects={[project]} canEdit={false} onCreated={async () => {}} />);
+    rerender(<Projects projects={[project]} onCreated={async () => {}} />);
     expect(screen.getByRole("link", { name: /HR\s*2 documents/ })).toHaveAttribute("href", "#project/1");
-    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.getByRole("textbox", { name: "New project name" })).toBeInTheDocument();
   });
 
   it("creates a project and shows a refusal", async () => {
-    fakeApi({ "POST /api/collections": [{ status: 409, body: { detail: "Taken." } }, { status: 201, body: { id: 5 } }] });
+    fakeApi({ "POST /api/collections": [{ status: 409, body: { detail: "Taken." } }, { status: 201, body: { id: 5, key: "k5" } }] });
     const created = vi.fn(async () => {});
-    render(<Projects projects={[]} canEdit onCreated={created} />);
+    render(<Projects projects={[]} onCreated={created} />);
     await userEvent.type(screen.getByRole("textbox"), "New{Enter}");
     expect(await screen.findByText("Taken.")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Create" }));
     await waitFor(() => expect(created).toHaveBeenCalledWith(5));
+    expect(JSON.parse(localStorage.getItem("project-keys")!)).toEqual({ 5: "k5" });
   });
 
   it("says when the server is down", async () => {
-    render(<Projects projects={[]} canEdit onCreated={async () => {}} />);
+    render(<Projects projects={[]} onCreated={async () => {}} />);
     await userEvent.type(screen.getByRole("textbox"), "New{Enter}");
     expect(await screen.findByText(/Could not create the project/)).toBeInTheDocument();
   });

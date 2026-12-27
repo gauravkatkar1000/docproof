@@ -12,13 +12,14 @@ type Props = {
   promptState: string;
   onEditPrompt: () => void;
   loading: boolean;
+  blocked?: boolean; // no consent yet
   onSend: (question: string) => void;
 };
 
 export default function Composer(props: Props) {
   const { catalog, choice, loading, question, onQuestion } = props;
   const provider = choice.split("|")[0];
-  const canSend = !loading && question.trim() !== "";
+  const canSend = !loading && !props.blocked && question.trim() !== "";
 
   function send(event: FormEvent) {
     event.preventDefault();

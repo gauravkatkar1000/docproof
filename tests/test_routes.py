@@ -22,7 +22,7 @@ class Store(Knowledge):
     def list_collections(self):
         return [self.collection]
 
-    def create_collection(self, name, prompt):
+    def create_collection(self, name, prompt, owner_key=None):
         if name == "Taken":
             raise DuplicateName(name)
         return {"id": 2, "name": name, "system_prompt": prompt, "documents": 0}

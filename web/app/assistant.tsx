@@ -3,8 +3,12 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { apiFetch, forgetPassword, savedPassword, SIGNED_OUT, signIn } from "./admin";
 import Composer from "./composer";
+import Consent, { CONSENT_KEY } from "./consent";
+import CopyButton from "./copy-button";
+import { ownsProject } from "./keys";
 import DocPanel, { OpenDoc } from "./doc-panel";
 import Evals from "./evals";
+import { ChatFull, FollowupCounter } from "./followups";
 import History from "./history";
 import Projects from "./projects";
 import PromptDrawer from "./prompt-drawer";
@@ -32,8 +36,13 @@ export default function Assistant() {
   const [drafts, setDrafts] = useState<Record<string, string>>({}); // half-typed questions
   const [filesOpen, setFilesOpen] = useState(false); // the sidebar on small screens
   const [version, setVersion] = useState(0);
-  const [admin, setAdmin] = useState(false); // only hides buttons; the server does the checking
+  const [admin, setAdmin] = useState(false); // only shows buttons; the server does the checking
   const [signingIn, setSigningIn] = useState(false);
+  const [consented, setConsented] = useState<boolean | null>(null); // null until the browser is read
+  const [sessions, setSessions] = useState<Record<string, string>>({}); // one chat per screen
+  useEffect(() => {
+    queueMicrotask(() => setConsented(localStorage.getItem(CONSENT_KEY) === "yes"));
+  }, []);
 
   // Stay signed in across a refresh
   useEffect(() => {
@@ -48,17 +57,20 @@ export default function Assistant() {
 
   const project = projects?.find((p) => `project/${p.id}` === route) ?? null;
   const evalsFor = projects?.find((p) => `evals/${p.id}` === route) ?? null;
+  const canEdit = (p: Collection) => admin || ownsProject(p.id);
   const chatting = route === "general" || project !== null;
   // A document belongs to the project it was opened from
   const openDoc = opened?.route === route && project ? opened : null;
   const thread = turns[route] ?? [];
   // One panel on the right at a time: a document, or this project's history
-  const showHistory = historyOpen && admin && project !== null && !openDoc;
+  const showHistory = historyOpen && project !== null && !openDoc;
   // Documents the latest answer here actually cited, to mark them in the sidebar
   const last = thread.findLast((t) => t.answer !== undefined);
   const cited = citedNumbers(last?.answer ?? "");
   const usedIds = new Set(last?.sources?.filter((_, i) => cited.has(i + 1)).map((s) => s.document_id));
   const loading = thread.some((t) => t.answer === undefined && !t.error);
+  const followupsLeft: number | undefined = last?.meta?.followups_left ?? undefined;
+  const chatFull = followupsLeft === 0;
   const savedPrompt = project?.system_prompt ?? catalog?.default_system_prompt ?? "";
   const edited: string | undefined = edits[route];
   const systemPrompt = edited ?? savedPrompt;
@@ -120,7 +132,9 @@ export default function Assistant() {
   }
 
   async function send(question: string) {
-    if (loading) return;
+    if (loading || !consented || chatFull) return;
+    const session = sessions[route] ?? crypto.randomUUID();
+    setSessions((all) => ({ ...all, [route]: session }));
     const key = route; // the answer belongs here even if the screen changes
     const id = Date.now();
     const update = (change: Partial<Turn>) =>
@@ -138,7 +152,8 @@ export default function Assistant() {
           provider: provider || undefined,
           model: model || undefined,
           collection_id: project?.id,
-          system_prompt: admin ? edited : undefined, // only the admin's edits are sent
+          session_id: session,
+          system_prompt: edited, // unsaved instructions apply to your own questions
         }),
       });
       const seconds = ((performance.now() - started) / 1000).toFixed(1);
@@ -150,6 +165,20 @@ export default function Assistant() {
     } finally {
       setVersion((v) => v + 1); // failed requests are saved too
     }
+  }
+
+  async function copied(id: number) {
+    await loadProjects();
+    window.location.hash = `project/${id}`;
+  }
+
+  function newChat() {
+    setTurns((all) => ({ ...all, [route]: [] }));
+    setSessions((all) => {
+      const next = { ...all };
+      delete next[route];
+      return next;
+    });
   }
 
   const promptState = !systemPrompt.trim()
@@ -186,7 +215,7 @@ export default function Assistant() {
               Files
             </button>
           )}
-          {admin && project && (
+          {project && (
             <button
               type="button"
               onClick={() => {
@@ -199,16 +228,14 @@ export default function Assistant() {
               History
             </button>
           )}
-          {admin && project && (
+          {project && (
             <a href={`#evals/${project.id}`} className="rounded-lg border border-line px-3 py-1">
               Evals
             </a>
           )}
-          {admin && (
-            <a href="#usage" className={`rounded-lg border border-line px-3 py-1 ${route === "usage" ? "bg-accent text-white" : ""}`}>
-              Usage
-            </a>
-          )}
+          <a href="#usage" className={`rounded-lg border border-line px-3 py-1 ${route === "usage" ? "bg-accent text-white" : ""}`}>
+            Usage
+          </a>
           <button
             type="button"
             onClick={() => {
@@ -231,14 +258,17 @@ export default function Assistant() {
             <Sidebar
               key={project.id}
               project={project}
-              canEdit={admin}
+              canEdit={canEdit(project)}
+              canDelete={admin}
               usedIds={usedIds}
               openId={openDoc?.id}
               onOpen={open}
               onRemoved={(id) => setOpened((current) => (current?.id === id ? null : current))}
               onChanged={loadProjects}
               onDeleted={() => (window.location.hash = "")}
-            />
+            >
+              {project.demo && <CopyButton key={project.id} projectId={project.id} onCopied={copied} />}
+            </Sidebar>
           </aside>
         )}
 
@@ -248,15 +278,22 @@ export default function Assistant() {
               <div className="mx-auto h-full max-w-3xl px-4 py-6">
                 <Thread turns={thread} project={project} onPick={send} onOpen={open} />
               </div>
-            ) : evalsFor && admin ? (
-              <Evals key={evalsFor.id} project={evalsFor} catalog={catalog} onSaved={loadProjects} />
-            ) : route === "usage" && admin ? (
+            ) : evalsFor ? (
+              <Evals
+                key={evalsFor.id}
+                project={evalsFor}
+                catalog={catalog}
+                onSaved={loadProjects}
+                canEdit={canEdit(evalsFor)}
+                canDelete={admin}
+                onCopied={copied}
+              />
+            ) : route === "usage" ? (
               <div className="mx-auto max-w-3xl px-4 py-6">
                 <History version={version} />
               </div>
             ) : (
               <Projects
-                canEdit={admin}
                 projects={projects}
                 onCreated={async (id) => {
                   await loadProjects();
@@ -269,20 +306,26 @@ export default function Assistant() {
           {/* Hidden rather than removed, so a half-typed question survives */}
           <footer className={chatting ? "" : "hidden"}>
             <div className="mx-auto max-w-3xl px-4 pb-4">
-              <Composer
-                question={drafts[route] ?? ""}
-                onQuestion={(value) => setDrafts((all) => ({ ...all, [route]: value }))}
-                catalog={catalog}
-                choice={choice}
-                onChoice={setChoice}
-                promptState={promptState}
-                onEditPrompt={() => setDrawerOpen(true)}
-                loading={loading}
-                onSend={send}
-              />
-              <p className="mt-2 text-center text-xs text-muted">
-                Each question is answered on its own; earlier messages aren&apos;t remembered.
-              </p>
+              {consented === false && <Consent onAgree={() => setConsented(true)} />}
+              {chatFull ? (
+                <ChatFull onNewChat={newChat} />
+              ) : (
+                <>
+                  <FollowupCounter left={followupsLeft ?? 3} started={thread.length > 0} busy={loading} onNewChat={newChat} />
+                  <Composer
+                    blocked={!consented}
+                    question={drafts[route] ?? ""}
+                    onQuestion={(value) => setDrafts((all) => ({ ...all, [route]: value }))}
+                    catalog={catalog}
+                    choice={choice}
+                    onChoice={setChoice}
+                    promptState={promptState}
+                    onEditPrompt={() => setDrawerOpen(true)}
+                    loading={loading}
+                    onSend={send}
+                  />
+                </>
+              )}
             </div>
           </footer>
         </div>
@@ -322,7 +365,7 @@ export default function Assistant() {
         fallback={savedPrompt}
         collection={project?.name}
         projectId={project?.id}
-        readOnly={!admin}
+        canSave={project !== null && canEdit(project)}
         onChange={setEdit}
         onSave={savePrompt}
         error={saveError}

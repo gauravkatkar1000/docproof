@@ -3,10 +3,11 @@ import hashlib
 from collections.abc import Callable
 from dataclasses import dataclass
 
-import psycopg
 from fastapi import Request
+from psycopg.rows import tuple_row
 
 from app.config import get_settings
+from app.db import connect
 
 
 def client_id(request: Request) -> str:
@@ -45,7 +46,7 @@ class Limiter:
 
         Returns the cap that was reached, or None if the caller may go on.
         """
-        with psycopg.connect(self.database_url, connect_timeout=10) as conn:
+        with connect(self.database_url, tuple_row) as conn:
             # One at a time per kind until commit, so parallel requests can't all slip through
             conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (kind,))
             row = conn.execute(

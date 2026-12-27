@@ -1,9 +1,9 @@
 """SQL for collections, documents and search."""
 import psycopg
-from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
 from app.config import get_settings
+from app.db import connect
 
 TOP_K = 5
 
@@ -27,7 +27,7 @@ class KnowledgeStore:
         self.database_url = database_url
 
     def _connect(self):
-        return psycopg.connect(self.database_url, row_factory=dict_row, connect_timeout=10)
+        return connect(self.database_url)
 
     def _all(self, sql: str, *args) -> list[dict]:
         with self._connect() as conn:
@@ -39,7 +39,7 @@ class KnowledgeStore:
 
     def list_collections(self) -> list[dict]:
         return self._all(
-            "SELECT c.id, c.name, c.system_prompt, count(d.id) AS documents "
+            "SELECT c.id, c.name, c.system_prompt, count(d.id) AS documents, c.owner_key IS NULL AS demo "
             "FROM collections c LEFT JOIN documents d ON d.collection_id = c.id "
             "GROUP BY c.id ORDER BY c.name"
         )
@@ -65,15 +65,57 @@ class KnowledgeStore:
             collection_id,
         )
 
-    def create_collection(self, name: str, system_prompt: str) -> dict:
+    def create_collection(self, name: str, system_prompt: str, owner_key: str | None = None) -> dict:
         try:
             return self._one(
-                "INSERT INTO collections (name, system_prompt) VALUES (%s, %s) "
-                "RETURNING id, name, system_prompt, 0 AS documents",
-                name, system_prompt,
+                "INSERT INTO collections (name, system_prompt, owner_key) VALUES (%s, %s, %s) "
+                "RETURNING id, name, system_prompt, 0 AS documents, owner_key IS NULL AS demo",
+                name, system_prompt, owner_key,
             )
         except psycopg.errors.UniqueViolation as error:
             raise DuplicateName(name) from error
+
+    def owner_key(self, collection_id: int) -> str | None:
+        found = self._one("SELECT owner_key FROM collections WHERE id = %s", collection_id)
+        return found and found["owner_key"]
+
+    def collection_of(self, document_id: int) -> int | None:
+        found = self._one("SELECT collection_id FROM documents WHERE id = %s", document_id)
+        return found and found["collection_id"]
+
+    def copy_collection(self, source_id: int, name: str, owner_key: str | None, cases: list[dict]) -> dict:
+        """A new project with the same prompt, test cases and fully indexed documents.
+
+        Vectors are copied too, so no embedding is paid for again.
+        """
+        try:
+            with self._connect() as conn:  # one transaction
+                new = conn.execute(
+                    "INSERT INTO collections (name, system_prompt, eval_cases, owner_key) "
+                    "SELECT %s, system_prompt, %s, %s FROM collections WHERE id = %s "
+                    "RETURNING id, name, system_prompt, owner_key IS NULL AS demo",
+                    (name, Jsonb(cases) if cases else None, owner_key, source_id),
+                ).fetchone()
+                ready = conn.execute(
+                    "SELECT id FROM documents d WHERE collection_id = %s AND NOT EXISTS "
+                    "(SELECT 1 FROM chunks c WHERE c.document_id = d.id AND c.embedding IS NULL) ORDER BY id",
+                    (source_id,),
+                ).fetchall()
+                for document in ready:
+                    copy = conn.execute(
+                        "INSERT INTO documents (collection_id, path, title, file, content, content_hash) "
+                        "SELECT %s, path, title, file, content, content_hash FROM documents WHERE id = %s "
+                        "RETURNING id",
+                        (new["id"], document["id"]),
+                    ).fetchone()
+                    conn.execute(
+                        "INSERT INTO chunks (document_id, chunk_index, heading, content, embedding) "
+                        "SELECT %s, chunk_index, heading, content, embedding FROM chunks WHERE document_id = %s",
+                        (copy["id"], document["id"]),
+                    )
+        except psycopg.errors.UniqueViolation as error:
+            raise DuplicateName(name) from error
+        return {**new, "documents": len(ready)}
 
     def set_prompt(self, collection_id: int, system_prompt: str) -> bool:
         return self._one(

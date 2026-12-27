@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { apiFetch } from "./admin";
+import CopyButton from "./copy-button";
 import EvalCases from "./eval-cases";
 import { Busy, finishRun, Progress, Report, Run } from "./eval-run";
 import { Catalog, Collection, errorFrom } from "./types";
@@ -18,13 +19,20 @@ type Summary = {
   active?: boolean;
 };
 
-type Props = { project: Collection; catalog: Catalog | null; onSaved: () => Promise<void> };
+type Props = {
+  project: Collection;
+  catalog: Catalog | null;
+  onSaved: () => Promise<void>;
+  canEdit: boolean; // without it, runs and test cases are read only
+  canDelete: boolean;
+  onCopied: (id: number) => Promise<void>;
+};
 
 const TABS = ["Run", "Past runs", "Test cases"] as const;
 const button = "rounded-lg border border-line px-3 py-1.5 text-sm disabled:opacity-40";
 const field = "rounded-lg border border-line bg-surface px-2 py-1.5 text-sm";
 
-export default function Evals({ project, catalog, onSaved }: Props) {
+export default function Evals({ project, catalog, onSaved, canEdit, canDelete, onCopied }: Props) {
   const [tab, setTab] = useState<(typeof TABS)[number]>("Run");
   const [runs, setRuns] = useState<Summary[] | null>(null);
   const [run, setRun] = useState<Run | null>(null); // the one on screen
@@ -150,10 +158,24 @@ export default function Evals({ project, catalog, onSaved }: Props) {
         ))}
       </div>
 
+      {!canEdit && (
+        <div className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-3 text-sm">
+          <p>
+            You can look at this project&apos;s runs and test cases.{" "}
+            {project.demo
+              ? "To change the instructions and run evals, make your own copy."
+              : "Only the browser that created it can run or change them."}
+          </p>
+          {project.demo && <CopyButton projectId={project.id} onCopied={onCopied} />}
+        </div>
+      )}
+
       {!running && note && <p className="text-sm text-amber-600">{note}</p>}
 
       {tab === "Run" && (
         <>
+          {!canEdit && !run && <p className="text-sm text-muted">Open one under Past runs to see its results.</p>}
+          {canEdit && (
           <div className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-3 text-sm">
             <div className="flex flex-wrap items-center gap-3">
               <label className="flex items-center gap-2">
@@ -217,6 +239,7 @@ export default function Evals({ project, catalog, onSaved }: Props) {
               {running ? "Running..." : "Run evals"}
             </button>
           </div>
+          )}
           {running && <Progress run={run} note={note} />}
           {run && !running && ( // while running, Progress lists the cases
             <div className="flex flex-col gap-2 text-sm" aria-live="polite">
@@ -226,7 +249,7 @@ export default function Evals({ project, catalog, onSaved }: Props) {
                 </p>
               )}
               <Report run={run} showAll />
-              {canSave && (
+              {canEdit && canSave && (
                 <button type="button" onClick={savePrompt} disabled={saving} className={`${button} self-start`}>
                   {saving ? (
                     <Busy label="Saving..." />
@@ -281,7 +304,7 @@ export default function Evals({ project, catalog, onSaved }: Props) {
                   >
                     View
                   </button>
-                  {r.done < r.total && !r.active && (
+                  {canEdit && r.done < r.total && !r.active && (
                     <button
                       type="button"
                       disabled={running}
@@ -297,7 +320,7 @@ export default function Evals({ project, catalog, onSaved }: Props) {
           </ul>
         ))}
 
-      {tab === "Test cases" && <EvalCases projectId={project.id} />}
+      {tab === "Test cases" && <EvalCases projectId={project.id} canEdit={canEdit} canDelete={canDelete} />}
     </section>
   );
 }

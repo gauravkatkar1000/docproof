@@ -32,6 +32,10 @@ class Settings(BaseSettings):
     visitor_per_minute: int = 5
     visitor_per_day: int = 30
     visitor_total_per_day: int = 300  # keeps the free quota from being used up
+    # Shared by all visitors, to protect the free plans and the database size
+    visitor_projects_per_day: int = 10  # created or copied
+    visitor_uploads_per_day: int = 10  # files
+    visitor_eval_cases_per_day: int = 30  # about one full run
 
 
 @lru_cache  # read the settings once, then reuse them

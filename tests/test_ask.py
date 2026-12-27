@@ -19,6 +19,12 @@ class FakeStore:
     def save(self, record):
         self.saved.append(record)
 
+    def session_turns(self, session_id, collection_id):
+        return [
+            r for r in self.saved
+            if r["session_id"] == session_id and r["collection_id"] == collection_id and r["answer"]
+        ]
+
 
 store = FakeStore()
 chosen = []  # provider names the route asked for

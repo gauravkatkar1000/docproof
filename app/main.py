@@ -3,12 +3,15 @@ import time
 from datetime import datetime
 from collections.abc import Callable
 from typing import Annotated
+from uuid import UUID
 
-from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from pydantic import BaseModel, StringConstraints
 
-from app.auth import is_admin, require_admin
+from app.access import visitor_id
+from app.auth import is_admin
 from app.config import ProviderName, Settings, get_settings
+from app.conversation import MAX_FOLLOWUPS, earlier, search_text
 from app.embeddings import GeminiEmbedder, get_embedder
 from app.knowledge import KnowledgeStore, get_knowledge
 from app.limits import Caps, Limiter, client_id, get_limiter
@@ -43,6 +46,7 @@ class AskRequest(BaseModel):
     collection_id: int | None = None  # answer from these documents; empty means none
     # Left out means the default prompt; "" means send no system prompt
     system_prompt: Annotated[str, StringConstraints(strip_whitespace=True, max_length=4000)] | None = None
+    session_id: UUID | None = None  # the same id on each question of one chat
 
 
 class ModelOption(BaseModel):
@@ -79,6 +83,7 @@ class AskResponse(Usage):
     sources: list[Source] = []
     not_searched: list[str] = []  # documents still being indexed
     reranked: bool = False
+    followups_left: int | None = None  # None without a session
 
 
 class LoggedRequest(Usage):
@@ -167,8 +172,6 @@ def ask(
     limiter: Annotated[Limiter, Depends(get_limiter)],
     http: Request,
 ) -> AskResponse:
-    if request.system_prompt is not None and not admin:
-        raise HTTPException(403, "Only the admin can change the instructions.")
     name = request.provider or settings.default_llm_provider
     if name not in available_providers(settings):
         raise HTTPException(400, f"No API key is set for {name}.")
@@ -196,6 +199,12 @@ def ask(
     sources: list[Source] = []
     not_searched: list[str] = []
     reranked = False
+    turns: list[dict] = []
+    collection_id = collection["id"] if collection else None
+    if request.session_id:
+        turns = store.session_turns(request.session_id, collection_id)
+        if len(turns) > MAX_FOLLOWUPS:  # before the limits, so it costs the visitor nothing
+            raise HTTPException(409, f"This chat has used its {MAX_FOLLOWUPS} follow-up questions. Start a new chat.")
     if not admin:
         check_limits(limiter, client_id(http), settings)
     started = time.perf_counter()
@@ -203,18 +212,19 @@ def ask(
     reply = Reply(text="", input_tokens=0, output_tokens=0)
     status, problem = 200, None
     try:
-        prompt = request.question
+        prompt = f"{earlier(turns)}Question: {request.question}" if turns else request.question
+        query = search_text(request.question, turns)
         if collection:
             with timings.step("embed"):
-                vector = embedder.embed_query(request.question)
+                vector = embedder.embed_query(query)
             with timings.step("search"):
                 hits = knowledge.search(collection["id"], vector, limit=CANDIDATES)
             if not hits:
                 raise HTTPException(400, "No document here is ready yet. Check their status.")
             with timings.step("rerank"):
-                hits, reranked = reranker.rerank(request.question, hits)
+                hits, reranked = reranker.rerank(query, hits)
             not_searched = knowledge.unready(collection["id"])
-            prompt = with_sources(request.question, hits)
+            prompt = earlier(turns) + with_sources(request.question, hits)
             sources = [
                 Source(document_id=h.get("document_id"), document=h["document"], heading=h["heading"] or "", excerpt=h["content"][:300])
                 for h in hits
@@ -245,6 +255,8 @@ def ask(
             {
                 **usage.model_dump(),
                 "question": request.question,
+                "session_id": request.session_id,
+                "visitor": visitor_id(http.headers.get("x-visitor-key")),
                 "system_prompt": system,
                 "collection": collection["name"] if collection else None,
                 "collection_id": collection["id"] if collection else None,
@@ -261,15 +273,25 @@ def ask(
 
     if problem:
         raise HTTPException(status, problem)
-    return AskResponse(answer=reply.text, sources=sources, not_searched=not_searched, reranked=reranked, **usage.model_dump())
+    return AskResponse(
+        answer=reply.text, sources=sources, not_searched=not_searched, reranked=reranked,
+        followups_left=MAX_FOLLOWUPS - len(turns) if request.session_id else None, **usage.model_dump(),
+    )
 
 
-# Shows everyone's questions, so admin only
-@app.get("/requests", dependencies=[Depends(require_admin)])
+# A visitor sees what their own browser asked; the admin sees everything
+@app.get("/requests")
 def list_requests(
     store: Annotated[RequestStore, Depends(get_store)],
+    admin: Annotated[bool, Depends(is_admin)],
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
     collection_id: int | None = None,
+    x_visitor_key: Annotated[str | None, Header()] = None,
 ) -> RequestLog:
-    totals, items = store.recent(limit, collection_id)
+    visitor = None
+    if not admin:
+        visitor = visitor_id(x_visitor_key) or ""  # "" matches nothing
+    totals, items = store.recent(limit, collection_id, visitor)
+    for item in items:  # knowing it would let someone continue another person's chat
+        item.pop("session_id", None)
     return RequestLog(totals=totals, items=items)

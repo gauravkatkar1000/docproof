@@ -6,10 +6,10 @@ from functools import lru_cache
 from pathlib import Path
 
 import psycopg
-from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
 from app.config import get_settings
+from app.db import connect
 from app.embeddings import MODEL as EMBEDDING_MODEL
 from app.ingest.chunking import OVERLAP, SIZE
 from app.prompts import JUDGE_PROMPT, with_rules, with_sources
@@ -218,7 +218,7 @@ class EvalStore:
         self.database_url = database_url
 
     def _one(self, sql: str, *args) -> dict | None:
-        with psycopg.connect(self.database_url, row_factory=dict_row, connect_timeout=10) as conn:
+        with connect(self.database_url) as conn:
             return conn.execute(sql, args).fetchone()
 
     def create(self, collection_id: int, prompt: str, questions: list[dict], seen: str, made_with: dict) -> dict:
@@ -243,7 +243,7 @@ class EvalStore:
         )
 
     def list_runs(self, collection_id: int, limit: int = 30) -> list[dict]:
-        with psycopg.connect(self.database_url, row_factory=dict_row, connect_timeout=10) as conn:
+        with connect(self.database_url) as conn:
             return conn.execute(
                 "SELECT id, created_at, system_prompt, setup, results, jsonb_array_length(questions) AS total, "
                 # longer than one case or one wait for a rate limit takes
@@ -254,7 +254,7 @@ class EvalStore:
 
     def history(self, collection_id: int, before_id: int, limit: int = 5) -> list[dict]:
         """Scores of earlier complete runs, newest first."""
-        with psycopg.connect(self.database_url, row_factory=dict_row, connect_timeout=10) as conn:
+        with connect(self.database_url) as conn:
             return conn.execute(
                 "SELECT created_at, jsonb_array_length(results) AS total, "
                 "(SELECT count(*) FROM jsonb_array_elements(results) r WHERE (r->>'passed')::boolean) AS passed "

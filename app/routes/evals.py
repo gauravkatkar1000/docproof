@@ -7,6 +7,7 @@ from typing import Annotated, Callable, Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, StringConstraints
 
+from app.access import Caller, get_caller
 from app.auth import require_admin
 from app.config import ProviderName, Settings, get_settings
 from app.embeddings import GeminiEmbedder, get_embedder
@@ -22,7 +23,8 @@ from app.rerank import Reranker, get_reranker
 from app.routes.collections import PromptUpdate
 
 logger = logging.getLogger(__name__)
-router = APIRouter(dependencies=[Depends(require_admin)])
+router = APIRouter()  # anyone can look; changing and running needs the project's key
+Who = Annotated[Caller, Depends(get_caller)]
 Knowledge = Annotated[KnowledgeStore, Depends(get_knowledge)]
 Evals = Annotated[EvalStore, Depends(get_eval_store)]
 Config = Annotated[Settings, Depends(get_settings)]
@@ -173,16 +175,19 @@ def get_cases(collection_id: int, knowledge: Knowledge) -> CaseList:
 
 
 @router.put("/collections/{collection_id}/eval-cases")
-def save_cases(collection_id: int, update: Cases, knowledge: Knowledge) -> CaseList:
-    find_collection(knowledge, collection_id)
+def save_cases(collection_id: int, update: Cases, knowledge: Knowledge, caller: Who) -> CaseList:
+    collection = find_collection(knowledge, collection_id)
+    caller.require_owner(collection_id, knowledge)
     ids = [case.id for case in update.cases]
     if len(ids) != len(set(ids)):
         raise HTTPException(400, "Each test case needs its own ID.")
+    if not caller.admin and {c["id"] for c in cases_for(collection)} - set(ids):
+        raise HTTPException(403, "Only the admin can delete test cases.")
     knowledge.set_eval_cases(collection_id, [case.model_dump() for case in update.cases])
     return case_list(find_collection(knowledge, collection_id), knowledge)
 
 
-@router.delete("/collections/{collection_id}/eval-cases")
+@router.delete("/collections/{collection_id}/eval-cases", dependencies=[Depends(require_admin)])
 def reset_cases(collection_id: int, knowledge: Knowledge) -> CaseList:
     """Drops the edits made in the app and goes back to the file in the repository."""
     collection = find_collection(knowledge, collection_id)
@@ -221,7 +226,9 @@ def start_eval(
     evals: Evals,
     settings: Config,
     reranker: Annotated[Reranker, Depends(get_reranker)],
+    caller: Who,
 ) -> EvalRun:
+    caller.require_owner(collection_id, knowledge)
     if not settings.gemini_api_key:
         raise HTTPException(400, "Evals need a Gemini API key to search documents.")
     name, model = "none", "none"
@@ -258,14 +265,18 @@ def next_question(
     embedder: Annotated[GeminiEmbedder, Depends(get_embedder)],
     reranker: Annotated[Reranker, Depends(get_reranker)],
     make_provider: Annotated[Callable[[ProviderName, str], Provider], Depends(get_provider_factory)],
+    caller: Who,
 ) -> EvalRun:
     run = evals.get(run_id)
     if not run:
         raise HTTPException(404, "Eval run not found.")
+    caller.require_owner(run["collection_id"], knowledge)
     position = len(run["results"])
     if position < len(run["questions"]):
         if not is_current(run, knowledge):
             raise HTTPException(409, "Documents or test questions changed. Run the evals again.")
+        used_up = "Visitors have used today's eval allowance. The run can be resumed tomorrow."
+        caller.spend("eval_case", caller.settings.visitor_eval_cases_per_day, used_up, record=False)
         made_with = run["setup"]
         case = run["questions"][position]
         evals.touch(run_id)  # also while waiting out a limit, which calls this again
@@ -287,5 +298,6 @@ def next_question(
             logger.warning("%s", error)
             raise HTTPException(502, "The model failed. Try running the evals again.")
         evals.add_result(run_id, position, result)
+        caller.spend("eval_case", caller.settings.visitor_eval_cases_per_day, used_up)
         run = evals.get(run_id)
     return view(run, knowledge, evals)

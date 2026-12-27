@@ -22,7 +22,7 @@ const START = "POST /api/collections/1/evals";
 const CASES = "/api/collections/1/eval-cases";
 
 const show = (onSaved = vi.fn(async () => {})) => {
-  render(<Evals project={project} catalog={catalog} onSaved={onSaved} />);
+  render(<Evals project={project} catalog={catalog} onSaved={onSaved} canEdit canDelete onCopied={async () => {}} />);
   return onSaved;
 };
 
@@ -108,7 +108,7 @@ const data = (cases: object[], source = "file") => ({
 
 async function cases(replies: object) {
   const api = fakeApi({ [`GET ${CASES}`]: { body: data([one]) }, ...replies });
-  render(<EvalCases projectId={1} />);
+  render(<EvalCases projectId={1} canEdit canDelete />);
   await screen.findByText("Cash gift?");
   return api;
 }
@@ -158,7 +158,7 @@ describe("test cases", () => {
 });
 
 describe("reaching the screen", () => {
-  it("is linked from a project for the admin only", async () => {
+  it("is linked from a project", async () => {
     const { default: Assistant } = await import("../app/assistant");
     fakeApi({
       "GET /api/providers": { body: catalog }, "GET /api/collections": { body: [project] },

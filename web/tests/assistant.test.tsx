@@ -41,16 +41,36 @@ describe("visitor", () => {
     expect(await screen.findByText("Used: leave.md")).toBeInTheDocument();
     expect(await screen.findByText("· used in last answer")).toBeInTheDocument();
     const sent = server.calls.find((c) => c.key === "POST /api/ask")!;
-    expect(sent.body).toEqual({ question: "How many?", provider: "gemini", model: "flash", collection_id: 1 });
+    expect(sent.body).toEqual({ question: "How many?", provider: "gemini", model: "flash", collection_id: 1, session_id: expect.any(String) });
     expect(sent.headers.has("X-Admin-Password")).toBe(false);
   });
 
-  it("gets no admin controls", async () => {
-    api();
+  it("sees history but cannot change or delete the demo", async () => {
+    api({ "GET /api/collections": { body: [{ ...project, demo: true }] } });
     await open("project/1");
     await screen.findByText("leave.md");
-    expect(screen.queryByRole("button", { name: "History" })).toBeNull();
-    expect(screen.queryByRole("link", { name: "Usage" })).toBeNull();
+    expect(screen.getByRole("button", { name: "History" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Usage" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Remove|Delete/ })).toBeNull();
+    expect(screen.queryByText("+ Add documents")).toBeNull();
+  });
+
+  it("copies the demo and can then change the copy, but not delete it", async () => {
+    const copy = { ...project, id: 2, name: "HR copy" };
+    const server = api({
+      "GET /api/collections": [{ body: [{ ...project, demo: true }] }, { body: [{ ...project, demo: true }, copy] }],
+      "POST /api/collections/1/copy": { status: 201, body: { ...copy, key: "secret" } },
+      "GET /api/collections/2/documents": { body: [{ id: 8, name: "leave.md", chunks: 1, ready: 1 }] },
+    });
+    await open("project/1");
+    await userEvent.click(await screen.findByRole("button", { name: "Make my own copy" }));
+    expect(await screen.findByText("+ Add documents")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Remove|Delete/ })).toBeNull();
+    const last = server.calls.findLast((c) => c.key === "POST /api/collections/1/copy")!;
+    expect(last.headers.has("X-Admin-Password")).toBe(false);
+    await ask("q");
+    await waitFor(() => expect(server.keys()).toContain("POST /api/ask"));
+    expect(server.calls.find((c) => c.key === "POST /api/ask")!.headers.get("X-Project-Keys")).toBe("secret");
   });
 
   it("sees the reason when a question fails", async () => {
@@ -113,6 +133,42 @@ describe("admin", () => {
     await waitFor(() => expect(screen.getByRole("textbox", { name: "Question" })).toHaveValue("half"));
     await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
     expect(sessionStorage.getItem("admin-password")).toBeNull();
-    expect(screen.queryByRole("button", { name: "History" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Admin" })).toBeInTheDocument();
+  });
+});
+
+describe("consent and follow-ups", () => {
+  it("needs the checkbox once before anything is sent", async () => {
+    localStorage.removeItem("consent");
+    const server = api();
+    await open("project/1");
+    await ask("How many?");
+    expect(server.calls.some((c) => c.key === "POST /api/ask")).toBe(false);
+    await userEvent.click(screen.getByRole("checkbox", { name: /questions and answers are saved/ }));
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(localStorage.getItem("consent")).toBe("yes");
+    await userEvent.click(screen.getByRole("button", { name: "Send" }));
+    expect(await screen.findByText("Used: leave.md")).toBeInTheDocument();
+  });
+
+  it("keeps one session, stops at the limit and starts again with New chat", async () => {
+    const server = api({
+      "POST /api/ask": [{ body: { ...answer, followups_left: 1 } }, { body: { ...answer, followups_left: 0 } }, { body: answer }],
+    });
+    await open("project/1");
+    await ask("first");
+    expect(await screen.findByText("1 of 3 follow-ups left")).toBeInTheDocument();
+    await ask("second");
+    expect(await screen.findByText("This chat is complete")).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "Question" })).toBeNull();
+    const sessions = () =>
+      server.calls.filter((c) => c.key === "POST /api/ask").map((c) => (c.body as { session_id: string }).session_id);
+    expect(sessions()).toHaveLength(2);
+    expect(sessions()[0]).toBe(sessions()[1]);
+    await userEvent.click(screen.getByRole("button", { name: "Start new chat" }));
+    expect(screen.getByText("3 of 3 follow-ups left")).toBeInTheDocument();
+    await ask("third");
+    await waitFor(() => expect(sessions()).toHaveLength(3));
+    expect(sessions()[2]).not.toBe(sessions()[0]);
   });
 });

@@ -10,6 +10,8 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 import psycopg
+from uuid import uuid4
+
 import pytest
 
 from app.evaluation import EvalStore
@@ -173,3 +175,48 @@ def test_trial_runs_are_listed_but_never_compared_against():
     assert evals.last_complete(hr, "p", trial["id"] + 1) is None
     assert evals.history(hr, trial["id"] + 1) == []
     assert [(r["id"], r["total"]) for r in evals.list_runs(hr)] == [(trial["id"], 1)]
+
+
+def test_session_turns_are_answered_questions_of_that_chat_only():
+    store, session = RequestStore(URL), uuid4()
+    record = {
+        "question": "a", "system_prompt": "", "collection": None, "collection_id": None, "sources": [],
+        "answer": "b", "error": None, "status_code": 200, "model": "m", "input_tokens": 0,
+        "output_tokens": 0, "cost_usd": 0, "latency_ms": 1, "session_id": session,
+    }
+    store.save(record)
+    store.save({**record, "question": "failed", "answer": None})
+    store.save({**record, "question": "other chat", "session_id": uuid4()})
+    store.save({**record, "question": "other project", "collection_id": 7})
+    assert [t["question"] for t in store.session_turns(session, None)] == ["a"]
+
+
+def test_a_copy_has_the_searchable_documents_and_its_own_owner():
+    store = KnowledgeStore(URL)
+    source = store.create_collection("HR", "p")["id"]
+    add(store, source, "done.txt", ["a"], [1])
+    add(store, source, "half.txt", ["b"])
+    made = store.copy_collection(source, "HR copy", "hash", [{"id": "E01"}])
+    assert made["documents"] == 1 and not made["demo"]
+    assert store.owner_key(made["id"]) == "hash" and store.owner_key(source) is None
+    assert store.get_collection(made["id"])["eval_cases"] == [{"id": "E01"}]
+    assert [h["content"] for h in store.search(made["id"], vector(1))] == ["a"]
+    document = store.list_documents(made["id"])[0]["id"]
+    assert store.collection_of(document) == made["id"] and bytes(store.get_file(document)["file"]) == b"file"
+    with pytest.raises(DuplicateName):
+        store.copy_collection(source, "HR copy", None, [])
+
+
+def test_history_can_be_limited_to_one_browser():
+    store = RequestStore(URL)
+    record = {
+        "question": "mine", "system_prompt": "", "collection": None, "collection_id": None, "sources": [],
+        "answer": "b", "error": None, "status_code": 200, "model": "m", "input_tokens": 1,
+        "output_tokens": 0, "cost_usd": 0, "latency_ms": 1, "visitor": "abc",
+    }
+    store.save(record)
+    store.save({**record, "question": "theirs", "visitor": "xyz"})
+    store.save({**record, "question": "old", "visitor": None})
+    totals, items = store.recent(10, None, "abc")
+    assert totals["requests"] == 1 and [i["question"] for i in items] == ["mine"]
+    assert store.recent(10, None, "")[1] == [] and len(store.recent(10)[1]) == 3

@@ -2,17 +2,17 @@
 
 import { FormEvent, useState } from "react";
 import { apiFetch } from "./admin";
+import { saveProjectKey } from "./keys";
 import { Collection, errorFrom } from "./types";
 
 type Props = {
   projects: Collection[] | null;
-  canEdit: boolean;
   onCreated: (id: number) => Promise<void>;
 };
 
 const card = "flex h-full flex-col gap-1 rounded-xl border border-line bg-surface p-4 hover:border-accent";
 
-export default function Projects({ projects, canEdit, onCreated }: Props) {
+export default function Projects({ projects, onCreated }: Props) {
   const [name, setName] = useState("");
   const [error, setError] = useState("");
 
@@ -26,7 +26,8 @@ export default function Projects({ projects, canEdit, onCreated }: Props) {
         body: JSON.stringify({ name }),
       });
       if (!response.ok) return setError(await errorFrom(response));
-      const created: Collection = await response.json();
+      const created: Collection & { key?: string | null } = await response.json();
+      if (created.key) saveProjectKey(created.id, created.key);
       setName("");
       await onCreated(created.id);
     } catch {
@@ -64,23 +65,22 @@ export default function Projects({ projects, canEdit, onCreated }: Props) {
         </ul>
       )}
 
-      {canEdit ? (
-        <form onSubmit={create} className="flex gap-2">
-          <input
-            aria-label="New project name"
-            value={name}
-            maxLength={60}
-            onChange={(event) => setName(event.target.value)}
-            placeholder="New project name"
-            className="min-w-0 flex-1 rounded-lg border border-line bg-surface px-3 py-2 text-sm"
-          />
-          <button disabled={!name.trim()} className="rounded-lg bg-accent px-4 text-sm font-medium text-white disabled:opacity-40">
-            Create
-          </button>
-        </form>
-      ) : (
-        <p className="text-sm text-muted">Sign in as admin to create a project.</p>
-      )}
+      <form onSubmit={create} className="flex gap-2">
+        <input
+          aria-label="New project name"
+          value={name}
+          maxLength={60}
+          onChange={(event) => setName(event.target.value)}
+          placeholder="New project name"
+          className="min-w-0 flex-1 rounded-lg border border-line bg-surface px-3 py-2 text-sm"
+        />
+        <button disabled={!name.trim()} className="rounded-lg bg-accent px-4 text-sm font-medium text-white disabled:opacity-40">
+          Create
+        </button>
+      </form>
+      <p className="text-xs text-muted">
+        Projects are visible to everyone. Only this browser can change the ones you create.
+      </p>
       {error && <p className="text-sm text-red-500">{error}</p>}
     </section>
   );

@@ -12,6 +12,7 @@ HTMLDialogElement.prototype.close = function () {
 Element.prototype.scrollIntoView = () => {};
 
 beforeEach(() => {
+  localStorage.setItem("consent", "yes"); // already agreed, except in the tests about asking
   // A test that forgets to fake the API fails instead of reaching a server
   vi.stubGlobal("fetch", vi.fn(async (url: string) => {
     throw new Error(`Unexpected request: ${url}`);
@@ -21,6 +22,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   sessionStorage.clear();
+  localStorage.clear();
   window.location.hash = "";
   vi.unstubAllGlobals();
   vi.useRealTimers();

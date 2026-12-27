@@ -15,7 +15,9 @@ const indexing = new Map<number, Promise<void>>();
 type Props = {
   project: Collection;
   openId?: number; // the document on screen
-  canEdit: boolean;
+  canEdit: boolean; // this browser made the project, or admin
+  canDelete?: boolean; // admin only
+  children?: React.ReactNode; // shown above the list
   usedIds: Set<number | null | undefined>; // cited by the latest answer
   onOpen: (doc: OpenDoc) => void;
   onRemoved: (id: number) => void;
@@ -23,7 +25,7 @@ type Props = {
   onDeleted: () => void;
 };
 
-export default function Sidebar({ project, canEdit, usedIds, openId, onOpen, onRemoved, onChanged, onDeleted }: Props) {
+export default function Sidebar({ project, canEdit, canDelete, children, usedIds, openId, onOpen, onRemoved, onChanged, onDeleted }: Props) {
   const [docs, setDocs] = useState<Doc[] | null>(null);
   const [log, setLog] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -154,6 +156,7 @@ export default function Sidebar({ project, canEdit, usedIds, openId, onOpen, onR
 
   return (
     <div className="flex h-full flex-col gap-3 p-3">
+      {children}
       {canEdit && (
         <>
           <label
@@ -198,7 +201,7 @@ export default function Sidebar({ project, canEdit, usedIds, openId, onOpen, onR
             >
               {doc.name}
             </button>
-            {canEdit && (
+            {canDelete && (
               <button
                 type="button"
                 disabled={busy}
@@ -233,7 +236,7 @@ export default function Sidebar({ project, canEdit, usedIds, openId, onOpen, onR
         ))}
       </ul>
 
-      {canEdit && (
+      {canDelete && (
         <button
           type="button"
           disabled={busy}

@@ -38,7 +38,9 @@ function toggle(sections: Sections, document: string, heading: string): Sections
   return next;
 }
 
-export default function EvalCases({ projectId }: { projectId: number }) {
+type CasesProps = { projectId: number; canEdit: boolean; canDelete: boolean };
+
+export default function EvalCases({ projectId, canEdit, canDelete }: CasesProps) {
   const url = `/api/collections/${projectId}/eval-cases`;
   const [data, setData] = useState<Data | null>(null);
   const [editing, setEditing] = useState<{ index: number; draft: Case } | null>(null); // index -1 = new
@@ -163,19 +165,21 @@ export default function EvalCases({ projectId }: { projectId: number }) {
         {data.source === "project" && ", edited here"}
       </p>
       <div className="flex gap-2">
-        <button
-          type="button"
-          onClick={() =>
-            setEditing({
-              index: -1,
-              draft: { id: nextId(), type: "direct", question: "", expected: "", sections: {}, optional: {}, must_include: [], must_not_include: [] },
-            })
-          }
-          className={button}
-        >
-          + Add case
-        </button>
-        {data.source === "project" && (
+        {canEdit && (
+          <button
+            type="button"
+            onClick={() =>
+              setEditing({
+                index: -1,
+                draft: { id: nextId(), type: "direct", question: "", expected: "", sections: {}, optional: {}, must_include: [], must_not_include: [] },
+              })
+            }
+            className={button}
+          >
+            + Add case
+          </button>
+        )}
+        {canDelete && data.source === "project" && (
           <button type="button" onClick={() => send("DELETE")} className={button}>
             Reset to file
           </button>
@@ -188,22 +192,26 @@ export default function EvalCases({ projectId }: { projectId: number }) {
             <p>
               <span className="font-mono">{c.id}</span> <span className="text-muted">[{c.type}]</span> {c.question}
             </p>
-            <div className="mt-2 flex gap-2">
-              <button type="button" onClick={() => setEditing({ index, draft: c })} aria-label={`Edit ${c.id}`} className={button}>
-                Edit
-              </button>
-              <button
-                type="button"
-                aria-label={`Delete ${c.id}`}
-                onClick={() => {
-                  if (removing !== c.id) return setRemoving(c.id);
-                  send("PUT", data.cases.filter((other) => other.id !== c.id));
-                }}
-                className={button}
-              >
-                {removing === c.id ? "Delete?" : "Delete"}
-              </button>
-            </div>
+            {canEdit && (
+              <div className="mt-2 flex gap-2">
+                <button type="button" onClick={() => setEditing({ index, draft: c })} aria-label={`Edit ${c.id}`} className={button}>
+                  Edit
+                </button>
+                {canDelete && (
+                  <button
+                    type="button"
+                    aria-label={`Delete ${c.id}`}
+                    onClick={() => {
+                      if (removing !== c.id) return setRemoving(c.id);
+                      send("PUT", data.cases.filter((other) => other.id !== c.id));
+                    }}
+                    className={button}
+                  >
+                    {removing === c.id ? "Delete?" : "Delete"}
+                  </button>
+                )}
+              </div>
+            )}
           </li>
         ))}
       </ul>

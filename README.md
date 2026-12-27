@@ -12,17 +12,21 @@ Visitors get a few questions a day, because it runs on free model quotas.
 ## What works today
 
 - Separate projects (collections in the API), each with its own documents and instructions
-- Visitors can ask and read; an admin password is needed to change anything or see history
+- No sign-up: anyone can create a project. Only that browser can change it, and only the admin
+  can delete. The HR demo is view only, with **Make my own copy** to try changes on it
+- Each browser sees its own question history; the admin sees everyone's
 - Open any uploaded file beside the chat; DOCX is shown as a preview
 - Upload PDF, DOCX, Markdown or text; each file shows its indexing status
 - Answers show which documents they cited and which were only searched
-- An **Evals** screen per project: run them, see earlier runs, edit the test cases (admin)
-- A changed project prompt can only be saved after its evals have run (admin). It is
+- An **Evals** screen per project: run them, see earlier runs, edit the test cases
+- A changed project prompt can only be saved after its evals have run. It is
   refused if it passes fewer questions than the saved one, with a warning for smaller problems
-- Each project has a History panel with its own questions, tokens and cost (admin)
+- Each project has a History panel with its own questions, tokens and cost
 - History and eval runs show the time spent on embedding, database search, reranking and the model
 - Search takes the 20 closest chunks, and Cohere Rerank picks the best 10 (optional)
 - Says it doesn't know when the documents don't cover a question
+- Follow-up questions: a chat remembers its earlier turns, for up to 3 follow-ups
+- First-time visitors agree that their questions are saved before they can ask
 - Ask from a chat-style web page or through the API
 - Choose the provider (Gemini or Groq) and model
 - Edit the system prompt, or clear it to compare answers without one
@@ -173,36 +177,48 @@ TEST_DATABASE_URL=postgresql://postgres:test@localhost:5433/postgres pytest test
 
 ## API
 
-Routes marked **admin** need the `X-Admin-Password` header.
+Routes marked **admin** need the `X-Admin-Password` header. Routes marked **owner** need the
+project's key in `X-Project-Keys` (comma-separated), or the admin password. Creating or copying
+a project returns that key once.
 
 | Route | Does |
 |---|---|
 | `GET /health` | Says the process is up; doesn't touch the database |
 | `GET /providers` | Providers and models that can be picked, and why others can't |
 | `POST /ask` | `{"question": "...", "provider": "...", "model": "...", "system_prompt": "..."}`; only `question` is required |
-| `GET /requests` | Totals and recent requests; `?collection_id=` for one project (**admin**) |
+| `GET /requests` | Totals and recent requests for your `X-Visitor-Key` (admin: all); `?collection_id=` for one project |
 | `GET /admin/check` | 204 if the password is right (**admin**) |
 | `GET /collections` | List collections |
-| `POST /collections` | Create one (**admin**) |
-| `PATCH`, `DELETE /collections/{id}` | Save instructions (needs `eval_run_id`), or delete (**admin**) |
-| `POST /collections/{id}/evals` | Start a run: `system_prompt`, optional `mode`, `rerank`, `limit`, `model` (**admin**) |
-| `GET /collections/{id}/evals`, `GET /evals/{id}` | Past runs, and one run (**admin**) |
-| `POST /evals/{id}/next` | Run the next test case (**admin**) |
-| `GET`, `PUT`, `DELETE /collections/{id}/eval-cases` | Test cases: read, edit, reset to file (**admin**) |
+| `POST /collections` | Create one; returns its `key` |
+| `POST /collections/{id}/copy` | Copy a demo project, without embedding it again |
+| `PATCH /collections/{id}` | Save instructions, needs `eval_run_id` (**owner**) |
+| `DELETE /collections/{id}` | Delete (**admin**) |
+| `POST /collections/{id}/evals` | Start a run: `system_prompt`, optional `mode`, `rerank`, `limit`, `model` (**owner**) |
+| `GET /collections/{id}/evals`, `GET /evals/{id}` | Past runs, and one run |
+| `POST /evals/{id}/next` | Run the next test case (**owner**) |
+| `GET /collections/{id}/eval-cases` | Test cases |
+| `PUT /collections/{id}/eval-cases` | Edit them; only the admin can remove one (**owner**) |
+| `DELETE /collections/{id}/eval-cases` | Reset to the file (**admin**) |
 | `GET /collections/{id}/documents` | List documents |
-| `POST /collections/{id}/documents` | Upload, up to 4 MB and 300 chunks (**admin**) |
-| `POST /documents/{id}/process` | Embed the next 40 chunks; repeat until `ready` equals `chunks` (**admin**) |
+| `POST /collections/{id}/documents` | Upload, up to 4 MB and 300 chunks; only the admin can replace a file (**owner**) |
+| `POST /documents/{id}/process` | Embed the next 40 chunks; repeat until `ready` equals `chunks` (**owner**) |
 | `GET /documents/{id}/file` | View the uploaded file (`?download=1` to save it) |
 | `DELETE /documents/{id}` | Remove a document (**admin**) |
 
+Visitors share a daily allowance, set in `app/config.py`: 10 new projects, 10 uploads and
+30 eval cases.
+
+Send the same `session_id` (a UUID) to ask follow-ups; a fifth question returns 409.
+Search uses the earlier questions too, and the evals don't cover follow-ups yet.
+
 `POST /ask` also takes `collection_id`. Without it, the model answers from its own knowledge.
-Sending `system_prompt` is admin only.
+A `system_prompt` sent with a question applies to that question only.
 
 | Status | When |
 |---|---|
 | 400 | Blocked or unknown model, a provider without a key, or an empty collection |
 | 401 | Missing or wrong admin password |
-| 403 | A visitor tried to change the system prompt |
+| 403 | Not this project's owner, something only the admin may do, or a daily allowance is used up |
 | 404 | Unknown collection or document |
 | 409 | Collection name already taken |
 | 413 | File or document too large |
@@ -223,9 +239,12 @@ Sending `system_prompt` is admin only.
 | `app/prompts.py` | The default system prompt, the shared rules and the grader prompt |
 | `app/timing.py` | Times each step of an answer |
 | `app/store.py` | SQL for the request log |
+| `app/db.py` | Pooled database connections |
+| `app/access.py` | Project keys: who may change what |
 | `app/auth.py`, `app/limits.py` | Admin password and request limits |
 | `app/viewer.py` | Safe display of uploaded files |
 | `app/evaluation.py`, `app/evals/` | Grading, and each project's test questions |
+| `app/conversation.py` | What a follow-up question is given from earlier in the chat |
 | `app/rerank.py` | Reorders search results, keeps the best 10 |
 | `db/schema.sql` | Tables |
 | `web/` | Next.js page |
@@ -236,7 +255,9 @@ To add a provider, write a class with `model` and `generate()`, add it in
 
 ## Known limits
 
-- One shared admin password, not user accounts. Visitors can ask and read all documents.
+- No user accounts. A project key identifies a browser: clear its data, or use another device,
+  and that project becomes view only there.
+- Nothing is private. Everyone can see every project and read its files.
 - Per-visitor limits use the forwarded IP address, which can be faked. The shared daily
   limit is the real protection. A flood of wrong passwords can lock the admin out
   for as long as it lasts.

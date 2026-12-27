@@ -11,13 +11,13 @@ type Props = {
   onSave: (evalRunId: number) => void;
   projectId?: number;
   error?: string; // why saving failed
-  readOnly: boolean; // visitors can look but not change
+  canSave: boolean; // without it, edits only reach your own questions
   onChange: (value: string) => void;
   onClose: () => void;
 };
 
 // <dialog> gives Escape to close and keeps keyboard focus inside, for free
-export default function PromptDrawer({ open, value, fallback, collection, readOnly, error, onChange, onSave, onClose, projectId }: Props) {
+export default function PromptDrawer({ open, value, fallback, collection, canSave, error, onChange, onSave, onClose, projectId }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -53,13 +53,17 @@ export default function PromptDrawer({ open, value, fallback, collection, readOn
         </p>
         <textarea
           aria-label="System prompt"
-          readOnly={readOnly}
           maxLength={4000}
           value={value}
           onChange={(event) => onChange(event.target.value)}
           className="flex-1 resize-none rounded-xl border border-line bg-transparent p-3 text-sm"
         />
-        {projectId && !readOnly && value !== fallback && (
+        {projectId && !canSave && value !== fallback && (
+          <p className="text-sm text-muted">
+            This change reaches your own questions only. To test and save instructions, make your own copy of the demo.
+          </p>
+        )}
+        {projectId && canSave && value !== fallback && (
           // key: results only count for the exact text they ran on
           <EvalSave key={`${projectId}:${value}`} projectId={projectId} prompt={value} onSave={onSave} />
         )}

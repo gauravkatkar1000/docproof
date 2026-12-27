@@ -97,3 +97,18 @@ ALTER TABLE requests ADD COLUMN IF NOT EXISTS timings jsonb;
 
 -- When a run last asked for a case, so a run that is still going isn't offered for resuming
 ALTER TABLE eval_runs ADD COLUMN IF NOT EXISTS active_at timestamptz;
+
+-- The chat a question belongs to, so follow-ups can be given the earlier turns
+ALTER TABLE requests ADD COLUMN IF NOT EXISTS session_id uuid;
+CREATE INDEX IF NOT EXISTS requests_session ON requests (session_id);
+
+-- Hash of the key held by the browser that created a project; NULL means only the admin can change it
+ALTER TABLE collections ADD COLUMN IF NOT EXISTS owner_key text;
+
+-- Which browser asked (a hash of its random id), so visitors see only their own history
+ALTER TABLE requests ADD COLUMN IF NOT EXISTS visitor text;
+CREATE INDEX IF NOT EXISTS requests_visitor ON requests (visitor);
+
+-- History and past runs are listed per project
+CREATE INDEX IF NOT EXISTS requests_collection ON requests (collection_id, id);
+CREATE INDEX IF NOT EXISTS eval_runs_collection ON eval_runs (collection_id, id);

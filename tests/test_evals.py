@@ -149,10 +149,6 @@ def test_project_without_questions_cannot_change_its_prompt(fakes):
     assert client.post("/collections/1/evals", json={"system_prompt": "new"}).status_code == 400
 
 
-def test_evals_need_the_admin_password(fakes):
-    assert TestClient(app).post("/collections/1/evals", json={"system_prompt": "x"}).status_code == 401
-
-
 def test_hr_questions_are_well_formed():
     questions = load_questions("HR Policies")
     assert len(questions) == 25
