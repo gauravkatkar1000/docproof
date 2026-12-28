@@ -39,13 +39,13 @@ class KnowledgeStore:
 
     def list_collections(self) -> list[dict]:
         return self._all(
-            "SELECT c.id, c.name, c.system_prompt, count(d.id) AS documents "
+            "SELECT c.id, c.name, c.system_prompt, c.memory_rules, count(d.id) AS documents "
             "FROM collections c LEFT JOIN documents d ON d.collection_id = c.id "
             "GROUP BY c.id ORDER BY c.name"
         )
 
     def get_collection(self, collection_id: int) -> dict | None:
-        return self._one("SELECT id, name, system_prompt, eval_cases, "
+        return self._one("SELECT id, name, system_prompt, memory_rules, eval_cases, "
             "(SELECT count(*) FROM documents WHERE collection_id = c.id) AS documents "
             "FROM collections c WHERE id = %s",
             collection_id,
@@ -79,6 +79,11 @@ class KnowledgeStore:
         return self._one(
             "UPDATE collections SET system_prompt = %s WHERE id = %s RETURNING id",
             system_prompt, collection_id,
+        ) is not None
+
+    def set_memory_rules(self, collection_id: int, rules: str | None) -> bool:
+        return self._one(
+            "UPDATE collections SET memory_rules = %s WHERE id = %s RETURNING id", rules, collection_id
         ) is not None
 
     def delete_collection(self, collection_id: int) -> bool:

@@ -104,6 +104,29 @@ describe("document list", () => {
     await waitFor(() => expect(onRemoved).toHaveBeenCalledWith(3));
   });
 
+  it("shows a loader while a document or the project is being removed", async () => {
+    let finish!: (response: Response) => void;
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === "DELETE") return new Promise<Response>((resolve) => (finish = resolve));
+      return new Response(JSON.stringify([doc(2)]));
+    }));
+    const { onRemoved, onDeleted } = show();
+    const remove = await screen.findByRole("button", { name: "Remove a.md" });
+    await userEvent.click(remove);
+    await userEvent.click(remove);
+    expect(screen.getByText("Removing...")).toBeInTheDocument();
+    expect(remove).toBeDisabled();
+    await act(async () => finish(new Response(null, { status: 204 })));
+    expect(onRemoved).toHaveBeenCalledWith(3);
+    expect(screen.queryByText("Removing...")).toBeNull();
+
+    await userEvent.click(screen.getByRole("button", { name: "Delete project" }));
+    await userEvent.click(screen.getByRole("button", { name: /Click again/ }));
+    expect(screen.getByRole("button", { name: "Deleting project..." })).toBeDisabled();
+    await act(async () => finish(new Response(null, { status: 204 })));
+    expect(onDeleted).toHaveBeenCalled();
+  });
+
   it("deletes the project on the second click, and reports a failure", async () => {
     fakeApi({ [LIST]: { body: [] }, "DELETE /api/collections/1": [{ status: 500, body: { detail: "No." } }, { status: 204 }] });
     const { onDeleted } = show();

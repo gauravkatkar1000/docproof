@@ -192,7 +192,21 @@ describe("back button", () => {
     ["usage", "#"],
   ])("goes one step up from %s", async (route, target) => {
     api();
+    window.location.hash = route; // opened directly: the address is set before the page is
+    await new Promise((done) => setTimeout(done));
     await open(route);
+    await waitFor(() => expect(screen.getByRole("link", { name: "← Back" })).toHaveAttribute("href", target));
+  });
+
+  it.each([
+    ["", "#"],
+    ["evals", "#evals"],
+  ])("returns from a project's results to where it was opened from (%s)", async (from, target) => {
+    api();
+    window.location.hash = from;
+    await new Promise((done) => setTimeout(done));
+    await open(from);
+    window.location.hash = "evals/1";
     await waitFor(() => expect(screen.getByRole("link", { name: "← Back" })).toHaveAttribute("href", target));
   });
 });

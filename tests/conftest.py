@@ -36,7 +36,7 @@ def no_database_limits(monkeypatch):
         return reached
 
     monkeypatch.setattr(Limiter, "attempt", attempt)
-    for key in ("GEMINI_API_KEY", "GROQ_API_KEY", "COHERE_API_KEY"):
+    for key in ("GEMINI_API_KEY", "GEMINI_API_KEY_FALLBACK", "GROQ_API_KEY", "COHERE_API_KEY", "COHERE_API_KEY_FALLBACK"):
         monkeypatch.setenv(key, "")  # never the real keys from .env
     monkeypatch.setenv("ADMIN_PASSWORD", PASSWORD)
     monkeypatch.setenv("DATABASE_URL", "unused")

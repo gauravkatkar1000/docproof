@@ -10,6 +10,7 @@ from app.embeddings import get_embedder
 from app.ingest.chunking import split
 from app.ingest.extract import Section, UnreadableFile, extract
 from app.knowledge import get_knowledge
+from app.auth import is_admin, require_admin
 from app.main import app
 from app.providers import RateLimited, Reply, get_provider_factory
 from app.store import get_store
@@ -222,3 +223,23 @@ def test_answer_reports_documents_not_searched(fakes):
     fakes[0].not_ready = ["big.pdf"]
     body = client.post("/ask", json={"question": "q", "collection_id": 1}).json()
     assert body["not_searched"] == ["big.pdf"]
+
+
+def test_memory_rules_are_saved_per_project(monkeypatch):
+    saved = {}
+
+    def keep(self, collection_id, rules):
+        saved[collection_id] = rules
+        return collection_id == 1
+
+    monkeypatch.setattr(FakeKnowledge, "set_memory_rules", keep, raising=False)
+    app.dependency_overrides[get_knowledge] = FakeKnowledge
+    app.dependency_overrides[require_admin] = lambda: None
+    put = lambda i, rules: client.put(f"/collections/{i}/memory-rules", json={"memory_rules": rules}).status_code
+    assert (put(1, " mine "), saved[1]) == (204, "mine")
+    assert (put(1, None), saved[1]) == (204, None)
+    assert put(9, "x") == 404
+    del app.dependency_overrides[require_admin]
+    app.dependency_overrides[is_admin] = lambda: False  # a visitor
+    assert put(1, "x") == 401
+    app.dependency_overrides.clear()  # or later tests would still see a visitor

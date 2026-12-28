@@ -9,7 +9,7 @@ const LINKS = [
 const primary = "tap rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white";
 const secondary = "tap rounded-lg border border-line px-4 py-2 text-sm";
 
-export default function Intro({ demo }: { demo?: Collection }) {
+export default function Intro({ demo, sde }: { demo?: Collection; sde?: Collection }) {
   return (
     <div className="flex flex-col gap-3">
       <h2 className="text-3xl font-semibold leading-tight">Ask your documents. Check every answer.</h2>
@@ -21,13 +21,19 @@ export default function Intro({ demo }: { demo?: Collection }) {
           <a href={`#project/${demo.id}`} className={primary}>
             Try the HR demo
           </a>
-          <a href={`#evals/${demo.id}`} className={secondary}>
+          {sde && (
+            <a href={`#project/${sde.id}`} className={primary}>
+              Try the SDE demo
+            </a>
+          )}
+          <a href="#evals" className={secondary}>
             See the eval results
           </a>
         </div>
       )}
       <p className="text-xs text-muted">
-        Demo on free AI plans, using a made-up company&apos;s policies. Answers can be wrong, so check the cited source.
+        Demo on free AI plans, with sample documents (the HR company is made up). Answers can be wrong, so check the
+        cited source.
       </p>
       <p className="text-xs text-muted">Next.js · FastAPI · Postgres with pgvector · Gemini · Cohere Rerank</p>
       <p className="text-xs text-muted">

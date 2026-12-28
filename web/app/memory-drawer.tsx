@@ -5,12 +5,16 @@ import { useEffect, useRef } from "react";
 type Props = {
   open: boolean;
   value: string;
-  fallback: string; // the default from the server
+  saved: string; // this project's rules
+  appDefault: string;
+  canSave: boolean; // admin only; the server checks too
+  error: string;
+  onSave: (rules: string | null) => void; // null: go back to the app's default
   onChange: (value: string) => void;
   onClose: () => void;
 };
 
-export default function MemoryDrawer({ open, value, fallback, onChange, onClose }: Props) {
+export default function MemoryDrawer({ open, value, saved, appDefault, canSave, error, onSave, onChange, onClose }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -40,8 +44,11 @@ export default function MemoryDrawer({ open, value, fallback, onChange, onClose 
           </button>
         </div>
         <p className="text-sm text-muted">
-          Sent with follow-up questions only: how to use what was said earlier in the chat. Changes apply to your own
-          questions and aren&apos;t saved. Clear it to send the earlier messages without any rule.
+          Sent with follow-up questions only: how to use what was said earlier in the chat. Each project has its own.
+          {canSave
+            ? " Save to project keeps your changes."
+            : " Changes apply to your own questions and aren't saved."}{" "}
+          Clear it to send the earlier messages without any rule.
         </p>
         <textarea
           aria-label="Memory rules"
@@ -50,15 +57,30 @@ export default function MemoryDrawer({ open, value, fallback, onChange, onClose 
           onChange={(event) => onChange(event.target.value)}
           className="flex-1 resize-none rounded-xl border border-line bg-transparent p-3 text-sm"
         />
-        <div className="flex gap-2">
+        {error && <p className="text-sm text-red-500">{error}</p>}
+        <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            onClick={() => onChange(fallback)}
-            disabled={value === fallback}
+            onClick={() => onChange(saved)}
+            disabled={value === saved}
             className="rounded-lg border border-line px-3 py-1.5 text-sm disabled:opacity-40"
           >
             Undo changes
           </button>
+          {canSave && value !== appDefault && (
+            <button type="button" onClick={() => onChange(appDefault)} className="rounded-lg border border-line px-3 py-1.5 text-sm">
+              Load app default
+            </button>
+          )}
+          {canSave && value !== saved && (
+            <button
+              type="button"
+              onClick={() => onSave(value === appDefault ? null : value)}
+              className="rounded-lg border border-accent px-3 py-1.5 text-sm"
+            >
+              Save to project
+            </button>
+          )}
           <button type="button" onClick={onClose} className="ml-auto rounded-lg bg-accent px-4 py-1.5 text-sm font-medium text-white">
             Done
           </button>

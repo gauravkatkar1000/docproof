@@ -38,6 +38,10 @@ class PromptUpdate(BaseModel):
     system_prompt: Prompt
 
 
+class MemoryRules(BaseModel):
+    memory_rules: Annotated[str, StringConstraints(strip_whitespace=True, max_length=4000)] | None
+
+
 class PromptSave(PromptUpdate):
     eval_run_id: int  # evals must have run on exactly this prompt
 
@@ -47,6 +51,7 @@ class Collection(BaseModel):
     name: str
     system_prompt: str
     documents: int
+    memory_rules: str | None = None  # None: the app's default
 
 
 class DocumentInfo(BaseModel):
@@ -85,6 +90,13 @@ def create_collection(new: NewCollection, store: Store) -> Collection:
         return store.create_collection(new.name, prompt)
     except DuplicateName:
         raise HTTPException(409, "A collection with that name already exists.")
+
+
+# No eval run needed, unlike the instructions: evals ask single questions, with no earlier chat
+@router.put("/collections/{collection_id}/memory-rules", status_code=204, dependencies=ADMIN)
+def save_memory_rules(collection_id: int, update: MemoryRules, store: Store) -> None:
+    if not store.set_memory_rules(collection_id, update.memory_rules):
+        raise HTTPException(404, "Collection not found.")
 
 
 @router.patch("/collections/{collection_id}", status_code=204, dependencies=ADMIN)

@@ -8,6 +8,7 @@ import DocPanel, { OpenDoc } from "./doc-panel";
 import Evals from "./evals";
 import { ChatFull, FollowupCounter } from "./followups";
 import History from "./history";
+import EvalOverview from "./eval-overview";
 import MemoryDrawer from "./memory-drawer";
 import Projects from "./projects";
 import PromptDrawer from "./prompt-drawer";
@@ -41,7 +42,8 @@ export default function Assistant() {
   const [edits, setEdits] = useState<Record<string, string>>({});
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [memoryOpen, setMemoryOpen] = useState(false);
-  const [memoryEdits, setMemoryEdits] = useState<Record<string, string>>({}); // per screen, never saved
+  const [memoryEdits, setMemoryEdits] = useState<Record<string, string>>({}); // per screen, unsaved
+  const [memoryError, setMemoryError] = useState("");
   const [saveError, setSaveError] = useState("");
   const [drafts, setDrafts] = useState<Record<string, string>>({}); // half-typed questions
   const [filesOpen, setFilesOpen] = useState(false); // the sidebar on small screens
@@ -63,6 +65,17 @@ export default function Assistant() {
     window.addEventListener(SIGNED_OUT, signedOut);
     return () => window.removeEventListener(SIGNED_OUT, signedOut);
   }, []);
+  // Back from a project's results returns to the home page or the list, if the visitor came from one.
+  // null: opened directly, or from the project itself
+  const [cameFrom, setCameFrom] = useState<string | null>(null);
+  useEffect(() => {
+    const note = (event: HashChangeEvent) => {
+      const old = new URL(event.oldURL).hash;
+      setCameFrom(old === "#evals" ? old : old.length <= 1 ? "#" : null);
+    };
+    window.addEventListener("hashchange", note);
+    return () => window.removeEventListener("hashchange", note);
+  }, []);
   const [opened, setOpened] = useState<(OpenDoc & { route: string }) | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
 
@@ -83,7 +96,8 @@ export default function Assistant() {
   const chatFull = followupsLeft === 0;
   const savedPrompt = project?.system_prompt ?? "";
   const edited: string | undefined = edits[route];
-  const defaultMemory = catalog?.default_memory_rules ?? "";
+  const appMemory = catalog?.default_memory_rules ?? "";
+  const defaultMemory = project?.memory_rules ?? appMemory; // what this project has saved
   const memory = memoryEdits[route] ?? defaultMemory;
   const memoryState = !memory.trim() ? "off" : memory !== defaultMemory ? "edited" : "default";
   const systemPrompt = edited ?? savedPrompt;
@@ -141,6 +155,27 @@ export default function Assistant() {
       setEdit(undefined);
     } catch {
       setSaveError("Could not save. Is the server running?");
+    }
+  }
+
+  async function saveMemory(rules: string | null) {
+    if (!project) return;
+    setMemoryError("");
+    try {
+      const response = await apiFetch(`/api/collections/${project.id}/memory-rules`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ memory_rules: rules }),
+      });
+      if (!response.ok) return setMemoryError(await errorFrom(response));
+      await loadProjects();
+      setMemoryEdits((all) => {
+        const next = { ...all };
+        delete next[route];
+        return next;
+      });
+    } catch {
+      setMemoryError("Could not save. Is the server running?");
     }
   }
 
@@ -220,7 +255,7 @@ export default function Assistant() {
         {route && (
           // One step up, not the browser's history, so it works after a refresh or a shared link
           <a
-            href={evalsFor ? `#project/${evalsFor.id}` : "#"}
+            href={!evalsFor ? "#" : (cameFrom ?? `#project/${evalsFor.id}`)}
             className="tap shrink-0 rounded-lg border border-line px-3 py-1 text-sm hover:border-accent"
           >
             ← Back
@@ -232,7 +267,10 @@ export default function Assistant() {
             <a href={`#project/${evalsFor.id}`} className="underline">
               {evalsFor.name}
             </a>{" "}
-            · Evals
+            ·{" "}
+            <a href="#evals" className="underline">
+              Evals
+            </a>
           </h1>
         )}
         <div className="ml-auto flex gap-2 text-sm">
@@ -273,11 +311,13 @@ export default function Assistant() {
                 History
               </button>
             )}
-            {project && (
-              <a href={`#evals/${project.id}`} className="rounded-lg border border-line px-3 py-1">
-                Evals
-              </a>
-            )}
+            {/* inside a project: its own results; elsewhere: every project's */}
+            <a
+              href={project ? `#evals/${project.id}` : "#evals"}
+              className={`rounded-lg border border-line px-3 py-1 ${route === "evals" ? "bg-accent text-white" : ""}`}
+            >
+              Evals
+            </a>
             <a href="#usage" className={`rounded-lg border border-line px-3 py-1 ${route === "usage" ? "bg-accent text-white" : ""}`}>
               Usage
             </a>
@@ -329,6 +369,8 @@ export default function Assistant() {
                 onSaved={loadProjects}
                 admin={admin}
               />
+            ) : route === "evals" ? (
+              <EvalOverview projects={projects} />
             ) : route === "usage" ? (
               <div className="mx-auto max-w-3xl px-4 py-6">
                 <History version={version} />
@@ -366,7 +408,10 @@ export default function Assistant() {
                     promptState={promptState}
                     onEditPrompt={() => setDrawerOpen(true)}
                     memoryState={memoryState}
-                    onEditMemory={() => setMemoryOpen(true)}
+                    onEditMemory={() => {
+                      setMemoryError(""); // an old error may belong to another project
+                      setMemoryOpen(true);
+                    }}
                     loading={loading}
                     onSend={send}
                   />
@@ -429,7 +474,11 @@ export default function Assistant() {
       <MemoryDrawer
         open={memoryOpen}
         value={memory}
-        fallback={defaultMemory}
+        saved={defaultMemory}
+        appDefault={appMemory}
+        canSave={admin}
+        error={memoryError}
+        onSave={saveMemory}
         onChange={(value) => setMemoryEdits((all) => ({ ...all, [route]: value }))}
         onClose={() => setMemoryOpen(false)}
       />

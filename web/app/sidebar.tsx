@@ -24,12 +24,15 @@ type Props = {
   onDeleted: () => void;
 };
 
+const Spinner = () => <span aria-hidden className="inline-block size-3 animate-spin rounded-full border-2 border-current border-t-transparent" />;
+
 export default function Sidebar({ project, canEdit, usedIds, openId, onOpen, onRemoved, onChanged, onDeleted }: Props) {
   const [docs, setDocs] = useState<Doc[] | null>(null);
   const [log, setLog] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [stage, setStage] = useState<Record<number, string>>({}); // live status per document
   const [confirming, setConfirming] = useState<number | "project" | null>(null); // delete needs two clicks
+  const [removing, setRemoving] = useState<number | "project" | null>(null); // waiting for the server
   const [version, setVersion] = useState(0); // bump to reload the list
 
   useEffect(() => {
@@ -139,17 +142,24 @@ export default function Sidebar({ project, canEdit, usedIds, openId, onOpen, onR
     if (confirming !== target) return setConfirming(target);
     setConfirming(null);
     const path = target === "project" ? `/api/collections/${project.id}` : `/api/documents/${target}`;
+    setRemoving(target);
+    setBusy(true); // no second remove or upload until this one is done
+    setLog([]);
     try {
       const response = await apiFetch(path, { method: "DELETE" });
       if (!response.ok) return setLog([await errorFrom(response)]);
       if (target !== "project") {
+        setDocs((all) => (all ?? []).filter((d) => d.id !== target));
         onRemoved(target);
-        return changed();
+        return await changed();
       }
       await onChanged();
       onDeleted();
     } catch {
       setLog(["Could not remove it. Is the server running?"]);
+    } finally {
+      setRemoving(null);
+      setBusy(false);
     }
   }
 
@@ -207,12 +217,14 @@ export default function Sidebar({ project, canEdit, usedIds, openId, onOpen, onR
                 aria-label={`Remove ${displayName(doc.name)}`}
                 className="px-2 text-xs text-muted hover:text-red-500"
               >
-                {confirming === doc.id ? "Remove?" : "✕"}
+                {removing === doc.id ? <Spinner /> : confirming === doc.id ? "Remove?" : "✕"}
               </button>
             )}
             </div>
             <p aria-live="polite" className="flex flex-wrap gap-2 px-2 pb-1 text-xs">
-              {stage[doc.id] ? (
+              {removing === doc.id ? (
+                <span className="animate-pulse text-amber-600">Removing...</span>
+              ) : stage[doc.id] ? (
                 <span className="animate-pulse text-amber-600">{stage[doc.id]}</span>
               ) : doc.ready < doc.chunks ? (
                 <>
@@ -241,7 +253,15 @@ export default function Sidebar({ project, canEdit, usedIds, openId, onOpen, onR
           onClick={() => remove("project")}
           className="self-start text-xs text-muted hover:text-red-500"
         >
-          {confirming === "project" ? "Click again to delete project and files" : "Delete project"}
+          {removing === "project" ? (
+            <span className="flex items-center gap-2">
+              <Spinner /> Deleting project...
+            </span>
+          ) : confirming === "project" ? (
+            "Click again to delete project and files"
+          ) : (
+            "Delete project"
+          )}
         </button>
       )}
     </div>

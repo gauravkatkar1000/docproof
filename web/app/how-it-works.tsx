@@ -36,11 +36,11 @@ export default function HowItWorks({ demoId }: { demoId: number }) {
     },
     {
       title: (
-        <a href={`#evals/${demoId}`} className="tap underline underline-offset-4">
+        <a href="#evals" className="tap underline underline-offset-4">
           Test
         </a>
       ),
-      text: "30 questions cover typos, Hinglish, trick questions and things the files don't say.",
+      text: "Each project has its own questions. HR's 30 cover typos, Hinglish, trick questions and things the files don't say.",
       why: "A prompt change that fixes one answer can break another.",
     },
   ];
@@ -76,7 +76,7 @@ export default function HowItWorks({ demoId }: { demoId: number }) {
 
         {/* the fourth box sits beside Test, so the grid stays even */}
         <li className={`${box} flex flex-col gap-2 border-line`}>
-          <h4 className="font-medium">What went wrong</h4>
+          <h4 className="font-medium">What went wrong (HR demo)</h4>
           {runs === null ? (
             // one loader for the numbers and the sentence, so neither arrives half written
             <div role="status" className="flex min-h-28 flex-1 items-center justify-center gap-2 text-muted">
@@ -97,6 +97,9 @@ export default function HowItWorks({ demoId }: { demoId: number }) {
                 I fixed the prompt and the grader, then replaced the documents and added harder cases.
                 {latest && ` It now passes ${latest.passed} of ${latest.total}.`}
               </p>
+              <a href={`#evals/${demoId}`} className="tap mt-auto self-start underline">
+                See each run →
+              </a>
             </>
           )}
         </li>

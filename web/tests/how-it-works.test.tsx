@@ -8,7 +8,8 @@ describe("how it works", () => {
     fakeApi({ "GET /api/collections/1/eval-results": { body: [{ passed: 2, total: 5 }, { passed: 4, total: 6 }] } });
     render(<HowItWorks demoId={1} />);
     expect(await screen.findByText(/first full run passed 2 of 5\..*It now passes 4 of 6\./)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Test" })).toHaveAttribute("href", "#evals/1");
+    expect(screen.getByRole("link", { name: "Test" })).toHaveAttribute("href", "#evals");
+    expect(await screen.findByRole("link", { name: "See each run →" })).toHaveAttribute("href", "#evals/1");
     expect(screen.getByRole("link", { name: "Read the code →" })).toHaveAttribute("href", "https://github.com/gauravkatkar1000/docproof");
   });
 

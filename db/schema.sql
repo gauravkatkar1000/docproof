@@ -48,6 +48,9 @@ CREATE TABLE IF NOT EXISTS collections (
     created_at    timestamptz NOT NULL DEFAULT now()
 );
 
+-- How a chat uses what was said earlier in it. NULL: the default in app/conversation.py
+ALTER TABLE collections ADD COLUMN IF NOT EXISTS memory_rules text;
+
 -- A file name only needs to be unique inside its collection
 ALTER TABLE documents ADD COLUMN IF NOT EXISTS collection_id bigint
     NOT NULL REFERENCES collections (id) ON DELETE CASCADE;

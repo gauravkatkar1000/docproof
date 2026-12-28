@@ -220,3 +220,14 @@ def test_excerpts_end_on_a_whole_word():
     assert excerpt("short") == "short"
     assert excerpt("alpha beta gamma", 12) == "alpha beta…"
     assert excerpt("x" * 20, 5) == "xxxxx…"
+
+
+def test_a_project_can_have_its_own_memory_rules(monkeypatch):
+    use_fake_model(reply="ok")
+    project = {"id": 1, "name": "HR", "system_prompt": "You are HR.", "documents": 1, "memory_rules": "OURS"}
+    monkeypatch.setattr(FakeKnowledge, "get_collection", lambda self, i: project)
+    monkeypatch.setattr(FakeStore, "session_turns", lambda self, *a: [{"question": "q", "answer": "a"}], raising=False)
+    for sent, expected in ((None, "OURS"), ("THEIRS", "THEIRS")):
+        body = {"question": "q", "collection_id": 1, "session_id": "11111111-1111-1111-1111-111111111111", "memory_rules": sent}
+        assert client.post("/ask", json=body).status_code == 200
+        assert expected in systems[-1]

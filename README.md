@@ -21,8 +21,10 @@ Visitors get a few questions a day, because it runs on free model quotas.
 - Click a citation such as [1] to open the document at that section, highlighted (DOCX and
   Markdown; a PDF opens at the cited page, without highlighting)
 - A loader covers the page until the projects arrive, and another the scores, so nothing
-  appears half filled
+  appears half filled; deleting a document, project or test case shows one too
+- One page shows every project's latest eval score, with a link into each one's results
 - A short "How it works, and why" section on the home page, with scores read from stored runs
+- A second demo button for an SDE Best Practices project, shown when that project exists
 - Sample questions on the HR demo, a Back button on inner screens, and a compact phone layout
 - Upload PDF, DOCX, Markdown or text; each file shows its indexing status
 - Answers show which documents they cited and which were only searched
@@ -40,10 +42,12 @@ Visitors get a few questions a day, because it runs on free model quotas.
   themselves
 - History and eval runs show the time spent on embedding, database search, reranking and the model
 - Search takes the 20 closest chunks, and Cohere Rerank picks the best 10 (optional)
-- Says it doesn't know when the documents don't cover a question
+- Says in plain words when the documents don't cover a question, and asks what you mean when
+  "that" or "it" has nothing to point to
 - Follow-up questions: a chat remembers its earlier turns, for up to 3 follow-ups, and quotes
   what was said earlier when asked (policy facts still come only from the documents). The
-  **Memory rules** button shows the rule behind this, and lets you change it for your own chat
+  **Memory rules** button shows the rule behind this, and lets you change it for your own chat.
+  Each project can have its own, saved by the admin
 - First-time visitors agree that their questions are saved before they can ask
 - Ask from a chat-style web page or through the API
 - Choose the model. Groq support is in the code but switched off (`GROQ_ENABLED`): its free
@@ -215,6 +219,7 @@ Routes marked **admin** need the `X-Admin-Password` header.
 | `GET /collections` | List collections |
 | `POST /collections` | Create one (**admin**) |
 | `PATCH /collections/{id}` | Save instructions, needs `eval_run_id` (**admin**) |
+| `PUT /collections/{id}/memory-rules` | Save the project's memory rules; `null` for the default (**admin**) |
 | `DELETE /collections/{id}` | Delete (**admin**) |
 | `POST /collections/{id}/evals` | Start a run: `system_prompt`, optional `mode`, `rerank`, `limit`, `model` (**admin**) |
 | `GET /collections/{id}/evals`, `GET /evals/{id}` | Past runs, and one run |

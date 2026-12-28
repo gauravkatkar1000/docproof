@@ -104,6 +104,7 @@ export default function EvalCases({ projectId, canEdit }: CasesProps) {
   const [data, setData] = useState<Data | null>(null);
   const [editing, setEditing] = useState<{ index: number; draft: Case } | null>(null); // index -1 = new
   const [removing, setRemoving] = useState<string | null>(null); // delete and reset need two clicks
+  const [pending, setPending] = useState<string | null>(null); // the delete or reset being sent
   const [message, setMessage] = useState("");
 
   useEffect(() => {
@@ -242,14 +243,16 @@ export default function EvalCases({ projectId, canEdit }: CasesProps) {
         {canEdit && data.source === "project" && (
           <button
             type="button"
+            disabled={pending !== null}
             onClick={() => {
               // no case id is "reset", so this can't clash with a case's delete button
               if (removing !== "reset") return setRemoving("reset");
-              send("DELETE");
+              setPending("reset");
+              send("DELETE").finally(() => setPending(null));
             }}
             className={button}
           >
-            {removing === "reset" ? "Discard edits?" : "Reset to file"}
+            {pending === "reset" ? "Resetting..." : removing === "reset" ? "Discard edits?" : "Reset to file"}
           </button>
         )}
       </div>
@@ -284,13 +287,15 @@ export default function EvalCases({ projectId, canEdit }: CasesProps) {
                   <button
                     type="button"
                     aria-label={`Delete ${c.id}`}
+                    disabled={pending !== null}
                     onClick={() => {
                       if (removing !== c.id) return setRemoving(c.id);
-                      send("PUT", data.cases.filter((other) => other.id !== c.id));
+                      setPending(c.id);
+                      send("PUT", data.cases.filter((other) => other.id !== c.id)).finally(() => setPending(null));
                     }}
                     className={button}
                   >
-                    {removing === c.id ? "Delete?" : "Delete"}
+                    {pending === c.id ? "Deleting..." : removing === c.id ? "Delete?" : "Delete"}
                   </button>
                 )}
               </div>

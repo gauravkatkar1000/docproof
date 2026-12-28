@@ -215,7 +215,11 @@ def ask(
         turns = store.session_turns(request.session_id, collection["id"])
         if len(turns) > MAX_FOLLOWUPS:  # before the limits, so it costs the visitor nothing
             raise HTTPException(409, f"This chat has used its {MAX_FOLLOWUPS} follow-up questions. Start a new chat.")
-    memory_rules = MEMORY_RULES if request.memory_rules is None else request.memory_rules
+    memory_rules = request.memory_rules  # the visitor's own, then the project's, then the default
+    if memory_rules is None:
+        memory_rules = collection.get("memory_rules")
+    if memory_rules is None:
+        memory_rules = MEMORY_RULES
     if turns and memory_rules:
         system = f"{system}\n\n{memory_rules}"
     if not admin:

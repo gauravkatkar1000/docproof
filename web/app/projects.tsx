@@ -39,10 +39,11 @@ export default function Projects({ projects, canEdit, onCreated }: Props) {
   }
 
   const demo = projects?.find((p) => p.name === DEMO);
+  const sde = projects?.find((p) => p.name === "SDE Best Practices");
 
   return (
     <section className="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-10">
-      <Intro demo={demo} />
+      <Intro demo={demo} sde={sde} />
 
       <div>
         <h3 className="text-xl font-semibold">Projects</h3>

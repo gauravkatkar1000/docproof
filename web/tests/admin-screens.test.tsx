@@ -228,7 +228,7 @@ describe("intro", () => {
     render(<Projects projects={[{ ...project, name: "HR Policies" }]} canEdit={false} onCreated={async () => {}} />);
     expect(screen.getByRole("heading", { name: "Ask your documents. Check every answer." })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Try the HR demo" })).toHaveAttribute("href", "#project/1");
-    expect(screen.getByRole("link", { name: "See the eval results" })).toHaveAttribute("href", "#evals/1");
+    expect(screen.getByRole("link", { name: "See the eval results" })).toHaveAttribute("href", "#evals");
     expect(screen.getByRole("link", { name: "GitHub" })).toHaveAttribute("href", "https://github.com/gauravkatkar1000/docproof");
     expect(screen.getByRole("link", { name: "LinkedIn" })).toHaveAttribute("href", "https://linkedin.com/in/gauravkatkar1000");
     expect(screen.getByRole("link", { name: "Portfolio" })).toHaveAttribute("href", "https://gauravkatkar1000.vercel.app");
