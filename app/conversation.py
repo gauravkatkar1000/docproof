@@ -22,7 +22,22 @@ always add that too, after the policy answer. For example:
 You mentioned earlier that Sam said 10 days. I don't have a record of that, so please confirm with HR.
 Never give the chat a source number. Facts about company policy still come only from the
 numbered sources: what the user or someone else claimed about policy is not the policy."""
+# Added only when a chat opens with something like "what are alternatives to that": there is no
+# earlier message for "that" to mean. In code, so ordinary questions never carry this rule
+UNCLEAR_RULE = """This is the first message of the chat and it points to something it never names.
+Don't answer or guess. Ask in one friendly sentence what they mean, in their language."""
+_POINTERS = {"that", "it", "this", "those", "them", "these"}
+_FILLER = set(
+    "a about alternative alternatives an and any are can do does else example examples explain for "
+    "give how is me mean more of other others show tell than the to use what whats why work works you".split()
+)
 _CITATION = re.compile(r"\s*\[\d+(?:\s*,\s*\d+)*\]")
+
+
+def points_at_nothing(question: str) -> bool:
+    """Only filler and a "that" or "it": no topic to search for. Narrow on purpose."""
+    words = set(re.findall(r"[a-z]+", question.lower().replace("'", "")))
+    return bool(words & _POINTERS) and words <= _FILLER | _POINTERS
 
 
 def search_text(question: str, turns: list[dict]) -> str:

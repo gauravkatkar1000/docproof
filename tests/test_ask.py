@@ -3,6 +3,7 @@ from tests.conftest import PASSWORD
 from fastapi.testclient import TestClient
 
 from app.config import Settings, get_settings
+from app.conversation import UNCLEAR_RULE
 from app.main import app, default_models, excerpt
 from app.models import find_model
 from app.embeddings import get_embedder
@@ -231,3 +232,25 @@ def test_a_project_can_have_its_own_memory_rules(monkeypatch):
         body = {"question": "q", "collection_id": 1, "session_id": "11111111-1111-1111-1111-111111111111", "memory_rules": sent}
         assert client.post("/ask", json=body).status_code == 200
         assert expected in systems[-1]
+
+
+@pytest.mark.parametrize("question, unclear", [
+    ("what are alternatives to that", True),
+    ("Tell me more about it", True),
+    ("what is git", False),
+    ("How do I fix this error?", False),
+    ("Can I take that leave during probation?", False),
+])
+def test_asks_what_is_meant_only_when_nothing_is_named(question, unclear):
+    use_fake_model(reply="ok")
+    assert client.post("/ask", json={"question": question, "collection_id": 1}).status_code == 200
+    assert (UNCLEAR_RULE in systems[-1]) == unclear
+
+
+def test_a_follow_up_can_point_back(monkeypatch):
+    use_fake_model(reply="ok")
+    monkeypatch.setattr(FakeStore, "session_turns", lambda self, *a: [{"question": "what is git", "answer": "a"}])
+    body = {"question": "what are alternatives to that", "collection_id": 1,
+            "session_id": "11111111-1111-1111-1111-111111111111"}
+    assert client.post("/ask", json=body).status_code == 200
+    assert UNCLEAR_RULE not in systems[-1]

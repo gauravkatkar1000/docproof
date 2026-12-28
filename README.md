@@ -7,8 +7,9 @@ Visitors get a few questions a day, because it runs on free model quotas.
 
 > **Status: work in progress.** The latest full eval run on the live site (28 December 2026,
 > 3.5 Flash-Lite) passed 27 of 30 HR test cases: 57 of 60 answer points, no invented facts and
-> no citation problems. The three partial answers come from a recent change to the shared reply
-> rules, not yet fixed. The SDE onboarding project passed 20 of 20. Treat the score as optimistic: search
+> no citation problems. The three partial answers came from a longer version of the shared reply
+> rules, since shortened; the live site has not been re-run since. The SDE onboarding project
+> passed 20 of 20 before that change. Treat the score as optimistic: search
 > settings, prompt and grader were tuned against the cases themselves, on one small document set.
 
 ## What works today
@@ -43,8 +44,8 @@ Visitors get a few questions a day, because it runs on free model quotas.
   themselves
 - History and eval runs show the time spent on embedding, database search, reranking and the model
 - Search takes the 20 closest chunks, and Cohere Rerank picks the best 10 (optional)
-- Says in plain words when the documents don't cover a question, and asks what you mean when
-  "that" or "it" has nothing to point to
+- Says in plain words when the documents don't cover a question. If a chat opens with only
+  "that" or "it" to go on ("what are alternatives to that"), it asks what you mean
 - Follow-up questions: a chat remembers its earlier turns, for up to 3 follow-ups, and quotes
   what was said earlier when asked (policy facts still come only from the documents). The
   **Memory rules** button shows the rule behind this, and lets you change it for your own chat.

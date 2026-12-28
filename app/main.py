@@ -10,7 +10,7 @@ from pydantic import BaseModel, StringConstraints
 
 from app.auth import is_admin
 from app.config import ProviderName, Settings, get_settings
-from app.conversation import MAX_FOLLOWUPS, MEMORY_RULES, earlier, search_text
+from app.conversation import MAX_FOLLOWUPS, MEMORY_RULES, UNCLEAR_RULE, earlier, points_at_nothing, search_text
 from app.embeddings import GeminiEmbedder, get_embedder
 from app.knowledge import KnowledgeStore, get_knowledge
 from app.limits import Caps, Limiter, client_id, get_limiter, visitor_id
@@ -222,6 +222,8 @@ def ask(
         memory_rules = MEMORY_RULES
     if turns and memory_rules:
         system = f"{system}\n\n{memory_rules}"
+    if not turns and points_at_nothing(request.question):
+        system = f"{system}\n\n{UNCLEAR_RULE}"
     if not admin:
         check_limits(limiter, client_id(http), settings)
     started = time.perf_counter()
