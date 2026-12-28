@@ -26,6 +26,7 @@ class Settings(BaseSettings):
 
     # Reranks search results. Without a key, the vector search order is used.
     cohere_api_key: str = ""
+    cohere_api_key_fallback: str = ""  # used when the first is out of quota or refused
     cohere_rerank_model: str = "rerank-v5.0-fast"
 
     # Needed to create, upload, delete or see history. Empty means nobody can.

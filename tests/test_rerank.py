@@ -29,3 +29,29 @@ def test_without_a_key_nothing_is_called():
         raise AssertionError("should not be called")
 
     assert reranker(handler, key="").rerank("q", HITS) == (HITS[:KEEP], False)
+
+
+def keyed(statuses):
+    """Answers each key with its own status, and records which keys were used."""
+    used = []
+
+    def handler(request):
+        key = request.headers["authorization"].removeprefix("Bearer ")
+        used.append(key)
+        return httpx2.Response(statuses[key], json={"results": [{"index": 1}, {"index": 0}]})
+
+    client = httpx2.Client(transport=httpx2.MockTransport(handler))
+    return Reranker("main", "model", client, fallback_key="spare"), used
+
+
+@pytest.mark.parametrize("status", [401, 403, 429])
+def test_a_failed_key_hands_over_to_the_fallback(status):
+    both, used = keyed({"main": status, "spare": 200})
+    assert both.rerank("q", HITS)[1] and used == ["main", "spare"]
+
+
+@pytest.mark.parametrize("statuses,used_keys", [({"main": 200}, ["main"]), ({"main": 500}, ["main"]), ({"main": 429, "spare": 429}, ["main", "spare"])])
+def test_the_fallback_is_only_for_a_failed_key(statuses, used_keys):
+    both, used = keyed(statuses)
+    hits, reranked = both.rerank("q", HITS)
+    assert used == used_keys and reranked == (statuses["main"] == 200)
