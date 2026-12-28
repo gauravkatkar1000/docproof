@@ -15,7 +15,8 @@ describe("how it works", () => {
   it("still reads without them", async () => {
     fakeApi({ "GET /api/collections/1/eval-results": { status: 500 } });
     render(<HowItWorks demoId={1} />);
-    expect(screen.getByText(/I fixed the prompt and the grader/)).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Loading scores...");
+    expect(await screen.findByText(/I fixed the prompt and the grader/)).toBeInTheDocument();
     expect(screen.queryByText(/It now passes/)).toBeNull();
   });
 });

@@ -22,6 +22,15 @@ function subscribe(onChange: () => void) {
   return () => window.removeEventListener("hashchange", onChange);
 }
 
+function PageLoader() {
+  return (
+    <div role="status" className="flex h-dvh flex-col items-center justify-center gap-3 text-sm text-muted">
+      <span aria-hidden className="size-8 animate-spin rounded-full border-2 border-line border-t-accent" />
+      Loading DocProof...
+    </div>
+  );
+}
+
 export default function Assistant() {
   const route = useSyncExternalStore(subscribe, () => window.location.hash.slice(1), () => "");
   const [turns, setTurns] = useState<Record<string, Turn[]>>({}); // one thread per project
@@ -196,6 +205,10 @@ export default function Assistant() {
   }
 
   const promptState = !systemPrompt.trim() ? "off" : systemPrompt !== savedPrompt ? "edited" : "saved";
+
+  // One loader for the whole page, so it doesn't arrive in pieces. It is also what the server
+  // sends, which can't know the projects or which one a link points to.
+  if (projects === null) return <PageLoader />;
 
   return (
     <div className="flex h-dvh flex-col">

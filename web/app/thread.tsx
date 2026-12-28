@@ -90,6 +90,19 @@ export default function Thread({ turns, project, onPick, onOpen }: Props) {
           ) : turn.error ? (
             <div className="rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm">
               <p>{turn.error}</p>
+              {/* so that a failure reads as a demo's limit, not a broken app */}
+              <p className="mt-1 text-muted">
+                This is a demo on free AI plans, so it can be busy or reach a limit.
+                {project && (
+                  <>
+                    {" "}
+                    <a href={`#evals/${project.id}`} className="underline">
+                      See its test results
+                    </a>
+                    .
+                  </>
+                )}
+              </p>
               <button type="button" onClick={() => onPick(turn.question)} className="mt-2 underline">
                 Try again
               </button>

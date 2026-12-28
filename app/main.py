@@ -246,7 +246,7 @@ def ask(
             status, problem = 502, "The model returned no answer."
     except RateLimited as error:
         logger.warning("%s", error)
-        status, problem = 429, "Rate limit reached. Try again shortly."
+        status, problem = 429, "The free AI limit is used up for now. Please try again later."
     except ProviderTimeout as error:  # before ProviderError, which would also match it
         logger.warning("%s", error)
         status, problem = 504, why(error)

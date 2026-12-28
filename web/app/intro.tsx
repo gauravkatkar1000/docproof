@@ -26,6 +26,9 @@ export default function Intro({ demo }: { demo?: Collection }) {
           </a>
         </div>
       )}
+      <p className="text-xs text-muted">
+        Demo on free AI plans, using a made-up company&apos;s policies. Answers can be wrong, so check the cited source.
+      </p>
       <p className="text-xs text-muted">Next.js · FastAPI · Postgres with pgvector · Gemini · Cohere Rerank</p>
       <p className="text-xs text-muted">
         Built by Gaurav Katkar
