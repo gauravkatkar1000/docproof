@@ -17,6 +17,7 @@ class Settings(BaseSettings):
     default_llm_provider: ProviderName = "gemini"
 
     gemini_api_key: str = ""
+    gemini_api_key_fallback: str = ""  # used when the first is out of quota or refused
     gemini_model: str = "gemini-3.5-flash-lite"  # default; see app/models.py
 
     groq_enabled: bool = False  # off: its free limit is reached often and requests fail

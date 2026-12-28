@@ -111,6 +111,7 @@ Two Vercel projects from this repository, and a separate Neon branch for product
    parent's data. Use its pooled connection string.
 2. **API project:** root directory `./`. Vercel finds FastAPI in `app/main.py`. Set
    `DATABASE_URL`, `GEMINI_API_KEY`, `ADMIN_PASSWORD` (a new one), and optionally
+   `GEMINI_API_KEY_FALLBACK`,
    `COHERE_API_KEY` and `VISITOR_TOTAL_PER_DAY`.
 3. **Web project:** root directory `web`. Set `API_URL` to the API project's address before
    building, then redeploy if it changes.
@@ -131,6 +132,7 @@ database, and the web lint, tests and build, on every push and pull request. Ver
 |---|---|---|
 | `DATABASE_URL` | Yes | Neon connection string (use the pooled one) |
 | `GEMINI_API_KEY` | For Gemini | |
+| `GEMINI_API_KEY_FALLBACK` | No | Used when the first key is out of quota or refused, for answers, search and evals |
 | `GROQ_API_KEY` | For Groq | |
 | `GROQ_ENABLED` | No | `false`; set `true` to offer Groq again |
 | `COHERE_API_KEY` | No | Turns on reranking. Without it, vector search order is used |

@@ -2,16 +2,14 @@ import httpx2
 from google import genai
 from google.genai import errors, types
 
+from app.gemini_client import build_client
 from app.providers.base import Overloaded, ProviderError, ProviderTimeout, RateLimited, Reply
 
 
 class GeminiProvider:
-    def __init__(self, api_key: str, model: str, client: genai.Client | None = None):
+    def __init__(self, api_key: str, model: str, client: genai.Client | None = None, fallback_key: str = ""):
         self.model = model
-        self.client = client or genai.Client(
-            api_key=api_key,
-            http_options=types.HttpOptions(timeout=30_000),  # milliseconds
-        )
+        self.client = client or build_client(api_key, fallback_key)
 
     def generate(self, prompt: str, system: str = "") -> Reply:
         try:

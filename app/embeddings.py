@@ -7,6 +7,7 @@ from google import genai
 from google.genai import errors, types
 
 from app.config import get_settings
+from app.gemini_client import build_client
 from app.providers.base import Overloaded, ProviderError, ProviderTimeout, RateLimited
 
 MODEL = "gemini-embedding-001"
@@ -15,12 +16,12 @@ BATCH = 50
 
 
 class GeminiEmbedder:
-    def __init__(self, api_key: str):
-        self.api_key = api_key
+    def __init__(self, api_key: str, fallback_key: str = ""):
+        self.api_key, self.fallback_key = api_key, fallback_key
 
     @cached_property  # built on first use: it raises if there is no key
     def client(self) -> genai.Client:
-        return genai.Client(api_key=self.api_key, http_options=types.HttpOptions(timeout=30_000))
+        return build_client(self.api_key, self.fallback_key)
 
     def _embed(self, texts: list[str], task: str) -> list[list[float]]:
         config = types.EmbedContentConfig(task_type=task, output_dimensionality=DIMENSIONS)
@@ -50,4 +51,5 @@ class GeminiEmbedder:
 
 @lru_cache
 def get_embedder() -> GeminiEmbedder:
-    return GeminiEmbedder(get_settings().gemini_api_key)
+    settings = get_settings()
+    return GeminiEmbedder(settings.gemini_api_key, settings.gemini_api_key_fallback)

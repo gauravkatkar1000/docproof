@@ -30,7 +30,7 @@ def get_provider(name: ProviderName, model: str) -> Provider:
 
     from app.providers.gemini import GeminiProvider
 
-    return GeminiProvider(settings.gemini_api_key, model)
+    return GeminiProvider(settings.gemini_api_key, model, fallback_key=settings.gemini_api_key_fallback)
 
 
 def get_provider_factory():
