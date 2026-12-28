@@ -21,7 +21,8 @@ Visitors get a few questions a day, because it runs on free model quotas.
 - Open any uploaded file beside the chat; DOCX is shown as a preview
 - Click a citation such as [1] to open the document at that section, highlighted (DOCX and
   Markdown; a PDF opens at the cited page, without highlighting)
-- The page shows one loader until the projects arrive, and the scores have their own
+- A loader covers the page until the projects arrive, and another the scores, so nothing
+  appears half filled
 - A short "How it works, and why" section on the home page, with scores read from stored runs
 - Sample questions on the HR demo, a Back button on inner screens, and a compact phone layout
 - Upload PDF, DOCX, Markdown or text; each file shows its indexing status
