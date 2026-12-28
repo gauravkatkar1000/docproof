@@ -5,11 +5,11 @@ Upload documents into collections and ask questions answered from them, with sou
 **Live demo:** <https://docproof-ai.vercel.app>. Open the HR Policies project and ask a question.
 Visitors get a few questions a day, because it runs on free model quotas.
 
-> **Status: work in progress.** The latest full eval run on the live site (28 December 2026,
-> 3.5 Flash-Lite) passed 27 of 30 HR test cases: 57 of 60 answer points, no invented facts and
-> no citation problems. The three partial answers came from a longer version of the shared reply
-> rules, since shortened; the live site has not been re-run since. The SDE onboarding project
-> passed 20 of 20 before that change. Treat the score as optimistic: search
+> **Status: work in progress.** The latest full eval runs on the live site (28 December 2026,
+> 3.5 Flash-Lite, with the current instructions) passed 29 of 30 HR test cases (59 of 60 answer
+> points) and 19 of 20 SDE onboarding cases (39 of 40), with no invented facts and no citation
+> problems. One HR answer left out part of the termination rules, and one SDE answer replied in
+> English to a Hinglish question. Treat the score as optimistic: search
 > settings, prompt and grader were tuned against the cases themselves, on one small document set.
 
 ## What works today
