@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { finishRun, Run } from "../app/eval-run";
@@ -24,10 +24,17 @@ const CASES = "/api/collections/1/eval-cases";
 
 const show = (onSaved = vi.fn(async () => {})) => {
   render(<Evals project={project} catalog={catalog} onSaved={onSaved} admin />);
+  fireEvent.click(screen.getByRole("tab", { name: "Run" }));
   return onSaved;
 };
 
 describe("running evals", () => {
+  it("opens on the results, for an admin too", () => {
+    fakeApi({ [RUNS]: { body: [] } });
+    render(<Evals project={project} catalog={catalog} onSaved={async () => {}} admin />);
+    expect(screen.getByRole("tab", { name: "Results" })).toHaveAttribute("aria-selected", "true");
+  });
+
   it("sends the chosen options and shows each case", async () => {
     const api = fakeApi({ [RUNS]: { body: [] }, [START]: { body: run(false) }, "POST /api/evals/4/next": { body: run(true) } });
     show();

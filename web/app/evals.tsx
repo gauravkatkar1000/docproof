@@ -36,7 +36,7 @@ const button = "rounded-lg border border-line px-3 py-1.5 text-sm disabled:opaci
 const field = "rounded-lg border border-line bg-surface px-2 py-1.5 text-sm";
 
 export default function Evals({ project, catalog, onSaved, admin }: Props) {
-  const [tab, setTab] = useState<(typeof TABS)[number]>(admin ? "Run" : "Results");
+  const [tab, setTab] = useState<(typeof TABS)[number]>("Results"); // what people come to see; an admin clicks Run
   const [runs, setRuns] = useState<Summary[] | null>(null);
   const [run, setRun] = useState<Run | null>(null); // the one on screen
   const [running, setRunning] = useState(false);

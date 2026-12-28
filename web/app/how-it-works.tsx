@@ -40,7 +40,7 @@ export default function HowItWorks({ demoId }: { demoId: number }) {
           Test
         </a>
       ),
-      text: "Each project has its own questions. HR's 30 cover typos, Hinglish, trick questions and things the files don't say.",
+      text: "Each project has its own questions: 30 for HR, 20 for SDE. Both cover typos, Hinglish, trick questions and things the files don't say, and SDE's add beginner basics like “What is Git?”.",
       why: "A prompt change that fixes one answer can break another.",
     },
   ];

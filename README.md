@@ -6,9 +6,9 @@ Upload documents into collections and ask questions answered from them, with sou
 Visitors get a few questions a day, because it runs on free model quotas.
 
 > **Status: work in progress.** The latest full eval run on the live site (28 December 2026,
-> 3.5 Flash-Lite) passed 30 of 30 test cases: 60 of 60 answer
-> points, no invented facts and no citation problems. The shared reply rules have changed since,
-> and those cases have not been re-run. Treat the score as optimistic: search
+> 3.5 Flash-Lite) passed 27 of 30 HR test cases: 57 of 60 answer points, no invented facts and
+> no citation problems. The three partial answers come from a recent change to the shared reply
+> rules, not yet fixed. The SDE onboarding project passed 20 of 20. Treat the score as optimistic: search
 > settings, prompt and grader were tuned against the cases themselves, on one small document set.
 
 ## What works today
@@ -31,7 +31,7 @@ Visitors get a few questions a day, because it runs on free model quotas.
 - Answers show which documents they cited and which were only searched
 - A public **Results** page per project, built from stored eval runs: score over time, kinds of
   case, failures and step timings
-- An **Evals** screen per project: see earlier runs and edit the test cases; the admin runs them
+- An **Evals** screen per project: opens on the results, with earlier runs and the test cases; the admin runs them
 - A changed project prompt can only be saved after its evals have run. It is
   refused if it passes fewer questions than the saved one, with a warning for smaller problems
 - Each project has a History panel of its questions; each entry keeps its tokens, cost and
